@@ -1,0 +1,27 @@
+#2.5: existing held SEL cannot accept a new User Bank discard prompt.
+#This saves only isolated native simulator flash; no actual FM-1 is addressed.
+wait 3400
+page 18
+tap SAVE
+wait 200
+level 0 702
+wait 150
+expect unsaved 1
+press SEL
+wait 50
+spin K3 1
+wait 300
+expect bank_pending 0
+release SEL
+wait 200
+expect bank_pending 0
+expect unsaved 1
+#A fresh confirmation works even if an ignored knob moves while held.
+press SEL
+wait 50
+spin K1 1
+wait 50
+release SEL
+wait 250
+expect bank_pending -1
+expect unsaved 0

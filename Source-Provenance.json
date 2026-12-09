@@ -1,13 +1,12 @@
 {
   "kind": "PUBLIC_TEST_SOURCE_SNAPSHOT",
-  "build": "7D583A5F",
-  "firmware_sha256": "4c5eb2fd3212a2d1f1fbf4b947df9cd32a07cd7bf685c1ea410ef3a152f1ea2e",
-  "private_firmware_input_commit": "665ad0c686aa893a4d0cb1538eda83f2c94e1b7b",
-  "private_source_web_commit": "2d7bd9db54ef588d973a76b8f43f7852e53106c6",
-  "app_base_identical_to_firmware_inputs": true,
+  "build": "D06042DC",
+  "firmware_sha256": "6ef8e91d76cd35af44876a5ea00db137200219fc243a0455932e17c5948d0d27",
+  "private_firmware_input_commit": "b6a44d4fa9f881ac4d65f20b6d87efa34532081a",
+  "private_source_tests_commit": "e5c959454089aa6197a73d106854d40911bb63d4",
+  "app_base_equal": true,
   "source_manifest": "SOURCE-TEST-2.5.json",
-  "public_parent": "9523f2e00b2e21665f6d005e3d74221d76849d4a",
+  "public_parent": "072a5083591b4bdfb23924be0505d6e6305f364c",
   "private_history_exported": false,
-  "device_data_exported": false,
-  "public_main_unchanged": true
+  "device_data_exported": false
 }

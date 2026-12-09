@@ -1,6 +1,6 @@
 MUTABLE DREAMS 2.5 — SARMIENTO / FUNKELECTRIC TEST CHECKLIST
-Checklist for the normal 7D583A5F TEST candidate. Use the final package manifest and SHA256.
-This draft is not a release announcement. Public 2.4 remains available.
+Checklist for the normal D06042DC TEST candidate. Use the final package manifest and SHA256.
+This is a TEST prerelease checklist. Public 2.4 remains available.
 
 REPORT HEADER
 Firmware build and hash; hardware/flash variant if known; previous firmware;
@@ -58,6 +58,12 @@ INTERACTION FOLLOW-UP
 [ ] Hold SEL and turn TEMPO (HARMONY K4 / SYSTEM K1): at /32 one click is0.03125BPM. Release must not mute, toggle KEEP or open help. Plain tap/long help keep their actions.
 [ ] During a Dream, hold SEL, turn a knob, release: Dream continues. Plain SEL still keeps the Biome and ends the Dream.
 [ ] Check large-number sliders for stable geometry/readability. Try track switches, keyboard range controls and kit-dependent limits in WebStudio.
-[ ] Comment on existing short ENV+encoder Undo behaviour and SEL+ALGO page-switch/release behaviour; these are unchanged compatibility interactions.
+[ ] Hold ENV, turn a knob and release: keep the edit. Plain ENV still undoes. Hold SEL + ALGO: change voice without muting; a fresh SEL tap still works. Check ordinary Harmony SEL + another knob for retained KEEP SETTING.
 
 [ ] Journey: check This Biome and first272 factory sources. Load a newer world as home and use This Biome; separate newer factory references and references to other User Bank slots are not implemented.
+
+PLAYING FOLLOW-UP
+[ ] While holding SEL, request another Biome with unsaved edits. Release must leave the question open. Fresh SEL confirms; HOME keeps editing. Repeat for a User Bank.
+[ ] Try menu + SELECT and SEL + TEMPO with quick releases/direction changes, plain taps and long help.
+[ ] Compare decorative motion during rapid edits and heavier scenes. STILL stays still; numbers show actual values without decorative interpolation.
+[ ] At Journey source272, the native slider reaches the end. Newer worlds use This Biome as documented.

@@ -1,6 +1,6 @@
 MUTABLE DREAMS 2.5 / VISUALIZER COLLABORATION
 Draft for Sarmiento (Funkelectric), from Kid Bunka. 9 December 2026.
-Prepared for you to send; not sent or published. A local technically qualified2.5 TEST package is prepared; this message has not been sent.
+Prepared for you to send; not sent or published. A technically checked 2.5 TEST package is prepared; this message has not been sent.
 
 Hey Sarmiento! Thanks again for helping us test Mutable Dreams. We would love to explore bringing your visualizer into the Web Studio. Could you help us fill in the points below? We can then make a small working integration together before deciding what belongs in the public site.
 

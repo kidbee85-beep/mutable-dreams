@@ -1,107 +1,104 @@
 {
-  "normal_build": "7D583A5F",
-  "firmware_sha256": "4c5eb2fd3212a2d1f1fbf4b947df9cd32a07cd7bf685c1ea410ef3a152f1ea2e",
-  "flash_free_bytes": 63220,
-  "sram_free_bytes": 22500,
-  "sram_above8192_reserve_bytes": 14308,
-  "new_device_scope": {
-    "pass": true,
-    "baseline_restored": true,
-    "build": "7D583A5F",
-    "comparison": [
-      {
-        "biome": 111,
-        "baseline_fps": [
-          10.449007605503123,
-          10.444901951970891
-        ],
-        "candidate_fps": 12.64777364906531,
-        "frame_rate_gain_percent": 21.066606651803397,
-        "baseline_frame_peaks_ms": [
-          118,
-          122
-        ],
-        "candidate_frame_peak_ms": 103,
-        "baseline_ack_median_ms": [
-          75.01583301927894,
-          77.9878750036005
-        ],
-        "candidate_ack_median_ms": 71.50354099576361
-      },
-      {
-        "biome": 305,
-        "baseline_fps": [
-          11.047216700157431,
-          11.048129873655514
-        ],
-        "candidate_fps": 13.243573446055509,
-        "frame_rate_gain_percent": 19.876584889160153,
-        "baseline_frame_peaks_ms": [
-          109,
-          109
-        ],
-        "candidate_frame_peak_ms": 87,
-        "baseline_ack_median_ms": [
-          79.24987500882708,
-          79.49845801340416
-        ],
-        "candidate_ack_median_ms": 63.346542010549456
-      }
-    ],
-    "candidate_ui_frames_per_second": [
-      12.64777364906531,
-      13.243573446055509
-    ],
-    "baseline_ui_frames_per_second": [
-      [
-        10.449007605503123,
-        10.444901951970891
+  "pass": true,
+  "build": "D06042DC",
+  "baseline_build": "7D583A5F",
+  "baseline_restored": true,
+  "comparisons": [
+    {
+      "biome": 111,
+      "baseline_frames": [
+        253,
+        253
       ],
-      [
-        11.047216700157431,
-        11.048129873655514
-      ]
-    ],
-    "peak_callback_us": 3649,
-    "stack_min_free_bytes": [
-      18144,
-      2128,
-      2044
-    ],
-    "initialisation_fx_seconds": 1.1864146666666666,
-    "paired_device_windows": 6,
-    "new_candidate_device_windows": 2,
-    "previous_D4_device_windows": 16,
-    "native_remote_fine_tempo": [
-      {
-        "page": 9,
-        "normal_saved_step": 8,
-        "fine_saved_step": 1,
-        "release_without_mute_or_help": true
-      },
-      {
-        "page": 5,
-        "normal_saved_step": 8,
-        "fine_saved_step": 1,
-        "release_without_mute_or_help": true
-      }
-    ],
-    "dream_sel_release_passed": true,
-    "panic_hold_release_passed": true,
-    "saved22objects_exact": true,
-    "live_UI_prefs_MIDI_restored_exact": true,
-    "ports_closed": true,
-    "report_sha256": "336a089e26618a051cabe1a5b4d599bc9a8a6993c040ade14c0bad6d689996db",
-    "scope": "Two factory fixtures;20seconds each,4Hz input pairs; actual normal firmware A-B-A. App frames/host acknowledgement, not LCD refresh, physical encoder latency or whole-core usage. Prior16D4windows and historical0E full cold-start are separate unchanged-code evidence."
+      "candidate_frames": 254,
+      "baseline_fps": [
+        12.649906996630719,
+        12.647273695507462
+      ],
+      "candidate_fps": 12.698085049409396,
+      "frame_rate_difference_percent": 0.3913060822282599,
+      "baseline_frame_peaks_ms": [
+        104,
+        103
+      ],
+      "candidate_frame_peak_ms": 99,
+      "baseline_ack_median_ms": [
+        70.67458401434124,
+        69.4325829972513
+      ],
+      "candidate_ack_median_ms": 65.54370798403397
+    },
+    {
+      "biome": 305,
+      "baseline_frames": [
+        265,
+        264
+      ],
+      "candidate_frames": 263,
+      "baseline_fps": [
+        13.246679471421816,
+        13.196830368790172
+      ],
+      "candidate_fps": 13.146697549567147,
+      "frame_rate_difference_percent": -0.5676808486648643,
+      "baseline_frame_peaks_ms": [
+        92,
+        91
+      ],
+      "candidate_frame_peak_ms": 91,
+      "baseline_ack_median_ms": [
+        66.61495799198747,
+        64.39354200847447
+      ],
+      "candidate_ack_median_ms": 61.14245799835771
+    }
+  ],
+  "paired_windows": 6,
+  "candidate_windows": 2,
+  "audio_peak_us": 3647,
+  "candidate_min_stacks": [
+    18144,
+    2128,
+    2044
+  ],
+  "native_gestures": {
+    "ENV_turn_release_preserves_edit": true,
+    "SEL_ALGO_no_mute_fresh_taps_work": true,
+    "held_SEL_cannot_discard_fresh_SEL_confirms": true,
+    "coalesced_poll_scope": "Native simulator regressions only; remote ACK scheduling does not prove a shared hardware poll."
   },
-  "historical_0E_physical_AB_cold_A": {
-    "pass": true,
-    "two_real_SEL": true,
-    "objects": 22,
-    "full_power_removal_confirmed": true,
-    "explicit_limit": "Historical unchanged persistence-code evidence, not a new 7D power-disconnected test."
-  },
-  "native_app_and_actual_WASM_checks_passed": true,
-  "packaged_browser_checks_passed": true,
-  "subjective_playing_and_listening_pending": true
+  "native_fine_tempo": [
+    {
+      "page": 9,
+      "normal_saved_step": 8,
+      "fine_saved_step": 1,
+      "release_without_mute_or_help": true
+    },
+    {
+      "page": 5,
+      "normal_saved_step": 8,
+      "fine_saved_step": 1,
+      "release_without_mute_or_help": true
+    }
+  ],
+  "dream_release_passed": true,
+  "panic_hold_release_passed": true,
+  "saved22objects_exact": true,
+  "FX_init_cases": 192,
+  "FX_init_seconds": 1.1864878333333333,
+  "scope": "Two actual normal20s fixtures with250ms paired parameter schedule; no additional FPS/wholeCPU/physical encoder-latency claim. Historical0E cold-power evidence separate.",
+  "lcd_visually_checked": [
+    "Candidate-Fresh-SEL-Prompt.png: readable fresh-press instruction, held SEL does not open help",
+    "Candidate-Journey-End-272.png: displayed272, slider reaches the end"
+  ],
+  "ports_closed": true,
+  "live_UI_preferences_MIDI_return_exact": true,
+  "master_commands_sent": false,
+  "firmware_sha256": "6ef8e91d76cd35af44876a5ea00db137200219fc243a0455932e17c5948d0d27",
+  "flash_free_bytes": 62756,
+  "sram_free_bytes": 22452,
+  "sram_above8192_reserve_bytes": 14260,
+  "firmware_input_commit": "b6a44d4fa9f881ac4d65f20b6d87efa34532081a",
+  "source_tests_commit": "e5c959454089aa6197a73d106854d40911bb63d4",
+  "subjective_playing_listening_pending": true
 }

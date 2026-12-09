@@ -1,35 +1,21 @@
-MUTABLE DREAMS 2.5 — INTERACTION FOLLOW-UP (TEST BUILD7D583A5F)
+MUTABLE DREAMS 2.5 — PLAYING / DISPLAY FOLLOW-UP
+Normal TEST build D06042DC.
 
-Implemented and integrated:
-- Stable small-slider geometry: fields with four/five digits or negative limits no longer change bar position/length as the number crosses a digit boundary. Actual numeric values stay immediate. Large ranges reserve more room for the number, leaving a shorter but stable bar.
-- Fine tempo: hold SEL and turn TEMPO on HARMONY K4 or SYSTEM K1. One saved BPM per click; at /32 that means 0.03125 audible BPM instead of 0.25. Release after this gesture performs no mute/KEEP/help action. A plain tap or long help press keeps its purpose.
-- WebStudio Envelope: correct attack/decay units for Felt, Silk, Copper and Vowel. All24 engines checked with the actual WASM app.
-- WebStudio controls: retain equal text nodes/ARIA labels instead of rewriting them for every identical state. A100-state handler check eliminates4000 repeated text writes and2800 repeated ARIA writes; this is not a measured browser FPS claim.
-- WebStudio active gestures: older incoming parameter states cannot rewind the number beside a protected slider thumb. Matching confirmed values update immediately. Idle controls follow the instrument, including clamped/rejected values. No optimistic DSP unit conversions.
-- WebStudio state transitions: rebuild controls once after selecting the new track, even when track/page/model/kit change together. Kit-dependent limits/disabled states refresh when kit mode changes on any page.
-- WebStudio base page accents now cover all48 pages, following the existing instrument palette mapping. Original seven palettes stay unchanged; newer page accents no longer fall back to the LIVE colour. The FM-1 LIVE Biome-DNA palette remains dynamic.
-- DREAM / SPACE explicitly uses the FX palette. The palette entry count is compile-time checked.
-- ROOM HOLD RELEASED is announced only when the release command was accepted.
+NEW IN THE PLAYING / DISPLAY FOLLOW-UP (since TEST.1)
+- Hold ENV while editing a knob: release no longer undoes the edit. A plain ENV tap still undoes the previous variation; a long hold still opens help.
+- SEL + ALGO changes the voice without an additional Mute on release. The ignored ALGO on the kit pad keeps its normal SEL action. Ordinary SEL + other Harmony knobs still keeps KEEP SETTING.
+- Fine Tempo and menu + SELECT also work when the detent and button release are received in one input poll. A fresh subsequent tap works normally. Exact shared-poll cases are native simulator evidence; remote hardware ACK timing cannot prove a shared poll.
+- A new unsaved Biome-load prompt requires a fresh SEL press. Releasing a SEL already held before the question appeared cannot discard edits. The display and screen reader explain this. Factory and User Bank cases passed native tests; the factory case also passed on the FM-1.
+- Decorative field easing follows fixed 16 ms steps with fractional carry (about 312 ms time constant). Nine update cadences produce the same progress for a constant target. Background phase preserves fractional time and handles clock rollover, including timestamp zero. Gaps are bounded to 200 ms. STILL and actual numeric values remain immediate.
+- Off-tile label font work is skipped conservatively. 2,784,000 old/new text-tile pixel comparisons passed across 20/30-row configurations, all 48 pages, help/non-help, footer anchors and shadows.
+- The native Journey source slider fills its range at entry 272. This is a display correction; portable references still cover only the first 272 factory entries. Newer worlds remain usable as This Biome, not as several separate newer references.
+- Linked cost versus TEST.1: 464 flash bytes and 48 static SRAM bytes. No new framebuffer, DSP or storage-format change.
 
-Additional fixes integrated and host-qualified:
-- SEL held while turning an encoder during a Dream is consumed, so its release does not accidentally KEEP/end the Dream.
-- STOP JOURNEY TO EDIT appears only for a command actually blocked by an active Journey, never merely for a full queue of allowed commands.
+QUALIFICATION AND LIMITS
+Normal D06042DC passed an actual 7D-D060-7D A-B-A: six 20-second windows, two on D060, identical 250 ms paired Attack/Decay input schedule in Quartz Footpath and Tar Pit Dub. Candidate frames: [254, 263]; baseline pairs: [[253, 253], [265, 264]]. Relative app-frame differences: [0.39, -0.57] percent. This is reference-level display throughput, not an additional speedup claim. The earlier TEST.1 renderer gain remains separate historical evidence.
+Candidate callback peak 3647 us / 5804; candidate observed minimum free stacks [18144, 2128, 2044] bytes. No new audio/USB/nonfinite/worker errors or ECO reductions occurred. Actual ENV editing, SEL+ALGO/fresh taps, fresh discard confirmation, fine tempo, Dream modifier release and explicit page47 Panic/Hold checks passed. The 192 FX initialisation cases took 1.186488 seconds. Original 22 saved objects plus live/UI/preferences/MIDI returned exactly under public 2.4. Master was never commanded (physical ADC readings 392 to 390).
+Fresh native ASan/UBSan, real WASM/editor/transfer, packaged browser, previous help/reader/navigation and new input/animation/pixel tests passed. An existing exact reader sentence was updated to require the new instruction. Original failed test-harness attempts and corrections are retained privately.
+Historical unchanged-DSP qualifications include 0E's 16 windows and actual 1800.5-second Deep Dream, and the real-SEL/full-power-disconnected A-B-cold-A storage session. Those are separate build-scoped evidence, not a new power-disconnected D060 test. Listening, analog and physical encoder-feel acceptance remain separate.
+One physical FM-1 has been measured. Other board/flash variants and external MIDI setups need their own checks. Dense settings may require ECO. Keep untouched pre-update 2.4 backups. Granular audio is temporary; Shimmer 2 type is global. Journey's first272-source portability limit remains. The third-party visualizer is a separate proposed collaboration.
 
-Validation boundary:
-Integrated native ASan/UBSan, actual WASM command/readout tests, transfer tests, exhaustive geometry, event-audit gates and the packaged browser UI have passed. The normal target7D583A5F passes linked-code guards and complete decrypted package readback. Actual device comparison passed; see Candidate-Features-EN.txt for the measured scope and limits. Actual physical encoder feel, subjective listening and Sarmiento feedback remain human tests. No Stable release or public upload from this follow-up.
-
-Resource impact measured on the normal PI32 target against0E2FAF3B:
-704 additional flash bytes,192 additional RAM bytes versus0E.63,220 flash bytes free;22,500 SRAM bytes free, including8,192 fixed reserve (14,308 above it). This is a linked-image budget, not a per-core utilisation measurement.
-
-Playing-feedback questions for this TEST round:
-1. Fine tempo: HARMONY K4 and SYSTEM K1 with SEL. Check deliberate short tap, long help and release after turning.
-2. Check number/bar readability at999/1000 and9,999/10,000. Larger-number fields now use a shorter fixed bar.
-3. During a Dream, hold SEL, turn a knob and release; the Dream should continue. Plain SEL still keeps the Biome and ends it.
-4. Existing behaviour for feedback: ENV is Undo, so holding it briefly while turning another encoder and releasing can undo that edit; SEL+ALGO can change page before a normal SEL tap is applied on release. These are existing interactions kept for compatibility, not reported as new fixes. We need playing feedback before broadening the modifier concept.
-5. Animation pacing remains adaptive to audio load and MOTION. No60FPS, physical latency or improved whole-core utilisation claim is made.
-
-ADOPTED RENDERER FOLLOW-UP
-7D583A5F skips off-canvas card paint while preserving every reader card. Costs52 additional flash bytes versusD4, zero additional static RAM. Exact source/pixel proof and paired device results accompany the test notes. The previousD4 interaction changes remain part of this image.
-
-The paired device fixtures measured21.07% and19.88% more completed app display frames; these are not physical knob-latency, LCD refresh or general CPU-speed claims.
-Journey Web controls now match the first272 portable factory references; newer worlds remain usable as This Biome. Guide labels and workbench back-links identify this TEST version.
+Created by Kid Bunka. Thank you to Sarmiento / Funkelectric and the community.

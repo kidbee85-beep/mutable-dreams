@@ -96,7 +96,7 @@ static void reader_after(void){
   if(where||pending!=reader_pending_seen){
    n=reader_add(s,n,"KEEP YOUR CHANGES? You have unsaved edits");
    n=reader_add(s,n,bank_pending>=0?"Load selected User Biome?":md_biome_name(pending));
-   n=reader_add(s,n,"HOME keeps editing. SAVE opens User Banks. SEL discards edits and loads.");
+   n=reader_add(s,n,"HOME keeps editing. SAVE opens User Banks. Release any held SEL. A fresh SEL press discards edits and loads.");
    ann_say(s,0,ANN_NOW|ANN_KEEP);
   }
   reader_pending_seen=pending;reader_key=-1;reader_tap=-1;reader_turned=0;reader_spoke=0;

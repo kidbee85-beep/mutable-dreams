@@ -18,7 +18,7 @@ wait 300
 said Still Water
 where
 wait 300
-said HOME keeps editing. SAVE opens User Banks. SEL discards edits and loads.
+said HOME keeps editing. SAVE opens User Banks. Release any held SEL. A fresh SEL press discards edits and loads.
 wait 400
 said_none
 bye

@@ -1,6 +1,6 @@
 {
-  "firmware_commit": "665ad0c686aa893a4d0cb1538eda83f2c94e1b7b",
-  "source_and_web_commit": "2d7bd9db54ef588d973a76b8f43f7852e53106c6",
+  "firmware_commit": "b6a44d4fa9f881ac4d65f20b6d87efa34532081a",
+  "source_and_tests_commit": "e5c959454089aa6197a73d106854d40911bb63d4",
   "compiled_app_base_byte_equal": true,
   "selectors": [
     "app",
@@ -24,7 +24,7 @@
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "LICENSE-MIT.txt": "d1e89887c8a578eacddd908842dd4a35e94948291b52c2f5eed138a300525b5d",
     "LICENSING-GPL.txt": "5495c8ca6d63c483c83e674da1f8fab51ad05002a6410aa63f00309f0f3e8645",
-    "app/app.c": "7d40927d3819c7fa4274cfa801c6896ca096fa958dafc6e2f0c9492ae3dddfc7",
+    "app/app.c": "bcb2a3a19b21fa0df049739fe4e834f11f9f1b1fd0318abbc0de9cbfda973c9a",
     "app/app.h": "ff7eb36848bd7c6fa6037b5fc91b697fd9bfe4e697a927453e93c7c5cdb07b09",
     "app/atlas_marks.c": "0c42f237c6c201eea83faace80082c6ba189bc082e9d9ca2666cc2f426f61ed4",
     "app/banks.c": "7f9e6b1de5d5d472ff3598a41a87f5adc2f65dd35179c19a365cba4e7e614a7d",
@@ -61,7 +61,7 @@
     "app/living_views.c": "870646e1c97d37f6e249adc07687ed9601c828d7b0b151bbf3a0a8b30673c231",
     "app/mix_view.c": "ad3c575e081ea8243c2c5d8b5fa75718e9bf3794b07e95ef6258c7dd2363e88e",
     "app/organic_atlas.c": "9282f038782dd2e1c986499a972de439b0a28e9ecdf6bef5100d54209d60b77e",
-    "app/reader.c": "f1b896b49d584eb55801ea17846933b83b3a8de38e254195cbf53e17b582edc0",
+    "app/reader.c": "3f0029f1a05bcd0086ba15c2dd077f5bdfe7ecf72fb9f195276931bc2970d150",
     "app/sequence_view.c": "33f3ce7194a44cac6375bd61f5b4547713e05074e6f5fbc0a1df3e2a2eb2f01a",
     "app/target_storage.h": "67900e7c9fcbae13d84786aabeb7eea1f885fc40cdb63feae0fb0305919d58c7",
     "app/tests/ble_disconnect_host.txt": "d48ca1ac9b78f2028a0a3e95f7ae686627607435b8aec7b8ff3287c455911b71",
@@ -1030,10 +1030,11 @@
     "tests/run_space_lfo25.py": "45ee5fbf2d6b676225a4905c6c7e4cbbb3c82578541f406046511c1b02041411",
     "tests/scene_switch.cpp": "aeab18baeb2787ba06613ccea3e44558087b5f5abd1051be4ac22b5de2437086",
     "tests/screen-reader-actions-ui.txt": "c0ac19d71995e0a230e74fe92a7e537604559f30a919ff2bb72fe3fdbf39e43d",
-    "tests/screen-reader-pending-ui.txt": "c92c809e10f541d7a088d680d86d9d43bd1931db84cb2ad838c64524ceb53cfa",
+    "tests/screen-reader-pending-ui.txt": "fd65cd0b37bf45d7edd038b868e63e564b49e8a031a26a817b1367db88adea08",
     "tests/screen-reader-reconnect-ui.txt": "f6264c0e7625812932909dc688451623a3e40866a1931577778c8bbe30562311",
     "tests/screen-reader-ui.txt": "06cbeeff2d3682d63bfa057e10bff42ff3f15c7a1f2503a926bf515dd93ff7d7",
     "tests/sel_context25.mjs": "2f4f3425f4596d59a7588adb3c9e2c9122acda67725336fe6f7a7ea8e07a8411",
+    "tests/sel_pending_bank25_ui.txt": "031774a0a51674df56959081f253116d1194144ae882b22e66878f1446f544c0",
     "tests/sequence-tools-ui.txt": "12e4eb75ee5f9ac9bc8681dbe97e0179cffd4c6bea3518b06596cc0c9c292d8d",
     "tests/shimmer2_law.cpp": "8e1ebc286f558a44a9a4739db1d55d14e39d1943a856c7308ab9272ca0fab809",
     "tests/shimmer2_transition.cpp": "0395f0b7ab434d7619d921102f841046240b19acbc3dbb41483c69c9675c87c5",
@@ -1055,10 +1056,13 @@
     "tests/ui-fine-tempo-ui.txt": "905011bc0952d711fb48f4345aea6cef88f75eff0a0265b903210ad0437678fb",
     "tests/ui-queue-full-ui.txt": "4ae4621a23589e59ec2959e8529cf97a5291427d789b7e6e3202a7d314752bcf",
     "tests/ui.txt": "95af76054ab7322b5265127b5a368323f909a7d9c2189dd4daabee9b5d47ced0",
+    "tests/ui_animation_clock25_test.c": "b99f7421077903b1931fc57c2023be30e0b035a442ffed962a5e4f88978a11ea",
     "tests/ui_card_cull_test.c": "22a57694f87f235f0fa042fe45a7c7d474941ba391b070676d5cc96610398eb6",
     "tests/ui_event_audit_test.c": "f8c0b223e0e31c7c82f4b9bb3507c4fdbed60c7768698ebd037074a74cfbf69e",
     "tests/ui_followup_a1a4_test.c": "254b2df084c00da86db1103a79f7d4d97876dad46dff16835fbcd1f4befc07d2",
     "tests/ui_geometry_test.c": "c85faafe04aec74184ecd50b19db4e2051a00c7dc7366122b5d8e911cb2eba88",
+    "tests/ui_playfeel25_test.c": "61ce7daf37fa5464c89df539cf87c2954f94058d40e659c097486e22c5cd598c",
+    "tests/ui_text_tiles25_test.c": "f5268d05242b84a0dc241347ad387b4a2f806ea8806c93c3d52e4dd2b5dd42db",
     "tests/unchanged_state25.mjs": "31c29225bdf096c35c41ae7f833769e95e4b39f97e62e3ae346dc033913cc8d2",
     "tests/voice-stage-ui.txt": "d0af8839d265f454065854a2c6974762db4eaaea505246c85ddb0a1292df1cc8",
     "tests/voice_reset_equivalence.cpp": "43dfa0407f12cac62b5127cf80c35774f534b86dbabc31eb7b3c5d97d8e5d69b",
@@ -1198,5 +1202,5 @@
     "web/tone-filter.js": "047367d2a7f72c870f3a2bed33cff5b15777a25e985a7341e2c0234f75351f1d",
     "web/worklet.js": "412bb30783c1899cf038e92649cfef71c1be8f2978e8d80ab6471a607554f288"
   },
-  "excluded": "Private Git history, device data/captures/backups, historical media/releases. No tools or licences required by the selected application/platform source are deliberately omitted."
+  "excluded": "Private history, device data/captures/backups and historical release media. Original licences/notices retained."
 }

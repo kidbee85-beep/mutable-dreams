@@ -23,6 +23,7 @@ static const uint8_t page_first[]={0,8,21,34};
 enum { LIVE_ATLAS, LIVE_TRACKS, LIVE_BROWSER, LIVE_LIST, LIVE_STAGE, LIVE_VIEW_COUNT };
 static struct { int page,track,help,dirty,octave; uint32_t btn,keys,down[NB],held,frame_at,frame_wait; char msg[32]; uint32_t msg_start; uint8_t live_view; } dream_ui;
 static int dream_store_hold;static int bank_pending=-1,bank_allow_load;
+static int confirm_pending_seen=-1;
 static uint8_t keyboard_track[27],keyboard_note[27];
 static volatile int dream_reloading,ble_link_lost;
 static int usb_awake;
@@ -199,8 +200,8 @@ static const char *dream_headings[]={"MUTABLE DREAMS","VOICE SHAPING","RHYTHM","
 static const char *help_title[NB]={"GRANULAR BUS","MUTE A TRACK","RETURN","FREEZE","CHOOSE A VOICE","SYSTEM","HOME / LIVE VIEWS","SAVE","LOCK THE SEED","GENERATE RHYTHMS","PLAY / STOP","MUTATE","LOWER OCTAVE","HIGHER OCTAVE"};
 static const char *help_lines[NB][5]={
  {"ONE SHARED BUS / ALL TRACKS","K1 Mix / K2 Grain length","K3 Position / K4 Feedback","Track sends: MIXER, K2","FX again: Tape / Space / Air"},
- {"SEL: mute / unmute this track","SELECT: choose an active track","SEL + OCT-/+: previous/next page","ALGO: engine / all tracks free","EDIT + PRESET: sound library"},
- {"ENV: undo the last variation","REC: make a new variation","One previous variation is kept.","Choosing a Biome starts fresh.","SAVE: store the current patch"},
+ {"SEL: mute / unmute this track","SELECT: choose an active track","SEL + OCT-/+: previous/next page","SEL + ALGO: change voice only","EDIT + PRESET: sound library"},
+ {"ENV: undo the last variation","REC: make a new variation","Turn while held: no Undo.","Choosing a Biome starts fresh.","SAVE: store the current patch"},
  {"LFO: freeze the granular memory","The cloud keeps playing.","Tracks remain live and playable.","LFO again: resume recording","FX: edit the cloud and tape"},
  {"EDIT: Sound/Filter/Env/Mix/Mixer","EDIT + PRESET: 664 Tones","ALGO: 24 sound models","Rhythm and notes are preserved.","HOME + PRESET: Biome path"},
  {"GLO: Harmony / System / more","Harmony: root / scale / offset","System: tempo / quality","Look: motion / sound / LEDs","SAVE stores these preferences."},
@@ -255,6 +256,10 @@ static const felucca_font_t *md_label_font(int x,int y,const char *s){
  return text_w(&FONT_H,s)<=width?&FONT_H:&FONT_XS;
 }
 static void md_text(int x,int y,const char *s,uint16_t c) {
+ /* The actual footer may be anchored at224. Reject only when neither font
+  * nor its one-pixel shadow can reach this tile; keep the exact test below. */
+ {const int h=FONT_H.h>FONT_XS.h?FONT_H.h:FONT_XS.h;
+  if((y>=224?224:y)+cv_oy>=cv_y1||y+cv_oy+h+1<=cv_y0)return;}
  const felucca_font_t *font=md_label_font(x,y,s);
  if(y>=224&&font==&FONT_H)y=224; // A full 16-pixel footer fits the display.
  // Skip labels outside this tile; the optional one-pixel glyph shadow also
@@ -309,6 +314,8 @@ static uint32_t bloom_frame=0xffffffffu;
 // sparse settings leave negative space; the selected page supplies the meaning.
 static int field_density=300,field_size=400,field_light=400,field_motion=200;
 static uint32_t field_time,field_last_ms;
+static uint16_t field_time_remainder;
+static uint8_t field_clock_valid,field_ease_remainder;
 static void md_field_update(void){
  const md_patch *p=md_state();const md_track *t=&p->track[dream_ui.track];
  const md_extension *e=&p->ext[dream_ui.track];const md_sequence *q=&p->sequence[dream_ui.track];
@@ -336,9 +343,23 @@ static void md_field_update(void){
  }
  int target[4]={clamp(d,0,1000),clamp(s,0,1000),clamp(l,0,1000),clamp(m,0,1000)};
  int *values[4]={&field_density,&field_size,&field_light,&field_motion};
- for(int i=0;i<4;i++){int delta=target[i]-*values[i];*values[i]+=dream_prefs.motion?((delta>-8&&delta<8)?delta:delta/5):delta;}
- uint32_t now=plat_ms(),elapsed=field_last_ms?now-field_last_ms:0;field_last_ms=now;if(elapsed>200)elapsed=200;
- if(dream_prefs.motion)field_time+=elapsed*(180+field_motion)/1000;
+ uint32_t now=plat_ms(),elapsed=field_clock_valid?now-field_last_ms:0;
+ field_clock_valid=1;field_last_ms=now;if(elapsed>200)elapsed=200;
+ /* Decorative shape easing uses fixed16ms steps, including a fractional
+  * carry. Dirty frames and changing audio load cannot change its speed.
+  * Patch values/numbers remain immediate; STILL follows the target at once. */
+ unsigned steps=(elapsed+field_ease_remainder)/16u;
+ field_ease_remainder=(uint8_t)((elapsed+field_ease_remainder)%16u);
+ for(int i=0;i<4;i++){
+  if(!dream_prefs.motion){*values[i]=target[i];continue;}
+  for(unsigned step=0;step<steps;step++){
+   int delta=target[i]-*values[i];
+   if(delta>-8&&delta<8)*values[i]=target[i];
+   else *values[i]+=(delta+(delta>0?19:-19))/20;
+  }
+ }
+ if(dream_prefs.motion){unsigned phase=field_time_remainder+elapsed*(180u+(unsigned)field_motion);field_time+=phase/1000u;field_time_remainder=(uint16_t)(phase%1000u);}
+ else {field_ease_remainder=0;field_time_remainder=0;}
  bloom_frame=0xffffffffu;
 }
 static void md_bloom_cache(void){
@@ -711,7 +732,7 @@ static void md_draw_all(void) {
   md_text(18,88,"YOUR BIOME HAS UNSAVED EDITS",col);
   md_text(18,112,bank_pending>=0?"Load selected user Biome?":md_biome_name(md_pending_biome()),MD_INK);
   md_text(18,145,"HOME: keep editing",MD_INK);md_text(18,165,"SAVE: open User Banks",MD_INK);
-  md_text(18,185,"SEL: discard and load",RGB(231,174,154));
+  md_text(18,185,(dream_ui.btn&dream_ui.held&(1u<<B_SEL))?"Release SEL, then press again":"SEL: discard and load",RGB(231,174,154));
   md_text(18,207,"Playback continues until you choose.",MD_DIM);return;
  }
  if(dream_ui.help>=0) {
@@ -902,7 +923,7 @@ static void md_draw_all(void) {
   }else md_text(160,49,"EDITING",MD_DIM);
   draw_journey_timeline(col);
   draw_journey_anchors(col);
-  if(dream_ui.page==JOURNEY){md_named(8,158,"K1 MODE",modes[j->mode],col);md_value_span(124,158,"K2 SECTION",journey_edit+1,1,8,col);md_value_span(8,194,"K3 BIOME",a->biome==65535?0:a->biome+1,0,MD_BIOMES,col);md_value_span(124,194,"K4 LENGTH",j->length,1,8,col);}
+  if(dream_ui.page==JOURNEY){md_named(8,158,"K1 MODE",modes[j->mode],col);md_value_span(124,158,"K2 SECTION",journey_edit+1,1,8,col);md_value_span(8,194,"K3 BIOME",a->biome==65535?0:a->biome+1,0,MD_V21_BIOMES,col);md_value_span(124,194,"K4 LENGTH",j->length,1,8,col);}
   else if(dream_ui.page==JOURNEY_TIME){md_value_span(8,158,"K1 SECTION",journey_edit+1,1,8,col);md_value_span(124,158,"K2 BARS",a->bars,1,64,col);md_value_span(8,194,"K3 REPEATS",a->repeats,1,16,col);md_value_span(124,194,"K4 PITCH st",a->transpose,-24,24,col);}
   else{md_value_span(8,158,"K1 SECTION",journey_edit+1,1,8,col);md_value_span(124,158,"K2 TRACK",dream_ui.track+1,1,6,col);md_named(8,194,"K3 CARRY",(a->keep>>dream_ui.track)&1?"KEEP THREAD":"NEW VOICE",col);md_named(124,194,"K4 MODE",modes[j->mode],col);}
  }else if((dream_ui.page>=KIT&&dream_ui.page<=KIT_SEQ)){
@@ -1230,7 +1251,7 @@ static void md_draw_all(void) {
 }
 void app_say(const char *a,const char *b) {unsigned i=0;(void)b;while(a&&a[i]&&i<31){dream_ui.msg[i]=a[i];i++;}dream_ui.msg[i]=0;dream_ui.msg_start=plat_ms();dream_ui.dirty=1;if(i)reader_spoke=1;ann_say(dream_ui.msg,0,ANN_NOW);}
 void app_init(void) {
- bank_pending=-1;bank_allow_load=0;ble_link_lost=0;learn_slot=link_slot=0;seq_scope=1;seq_action=SEQ_COPY;seq_interval=0;seq_amount=65;sequence_view_notice=0;md_init();
+ bank_pending=-1;bank_allow_load=0;confirm_pending_seen=-1;field_clock_valid=0;field_ease_remainder=0;field_time_remainder=0;ble_link_lost=0;learn_slot=link_slot=0;seq_scope=1;seq_action=SEQ_COPY;seq_interval=0;seq_amount=65;sequence_view_notice=0;md_init();
 #ifdef MD_MIX_DEVICE
  mix2_init();mix_notice_seen=0;mix_notice_pending=mix_notice_cleanup=0;
 #endif
@@ -1485,6 +1506,10 @@ static unsigned help_buttons(unsigned btn,unsigned now){
 static void editor_expire(uint32_t now);
 void app_input_only(void) {
  unsigned b,now=plat_ms(),btn=plat_buttons(),keys=plat_keys();const md_patch *p=md_state();int d;
+ int32_t enc[EN_K4+1];for(unsigned k=0;k<=EN_K4;k++)enc[k]=plat_enc(k);
+ const unsigned gesture_btn=btn|dream_ui.btn;
+ const unsigned menu_mask=(1u<<B_EDIT)|(1u<<B_SEQ)|(1u<<B_FX)|(1u<<B_GLO);
+ const unsigned menu_btn=(btn&menu_mask)?btn:enc[EN_SELECT]?dream_ui.btn:0;
  /* Unsigned elapsed times remain correct across the 32-bit clock rollover. */
  if(intro_active&&(uint32_t)(now-intro_start)>=3200)intro_active=0;
  if(dream_ui.msg[0]&&(uint32_t)(now-dream_ui.msg_start)>=1400)dream_ui.msg[0]=0;
@@ -1497,6 +1522,28 @@ void app_input_only(void) {
  const int old_biome=radio_view.biome;
  md_itinera_read(&radio_view);
  plat_unlock(lock);
+ /* A new discard prompt must be confirmed by a fresh SEL press, never by
+  * releasing a SEL that was already down before the prompt appeared. */
+ {const int pending=bank_pending>=0?MD_BIOMES+bank_pending:md_pending_biome();
+  if(pending>=0&&pending!=confirm_pending_seen)dream_ui.held|=dream_ui.btn&(1u<<B_SEL);
+  confirm_pending_seen=pending;}
+ /* A detent and its button release may arrive in the same poll. Consume the
+  * narrow edit gestures BEFORE calculating short releases, using both sampled
+  * button states. Pending confirmations and an open help page own their input. */
+ if(dream_ui.help<0&&md_pending_biome()<0&&bank_pending<0){
+  const int any=enc[EN_SELECT]||enc[EN_ALGO]||enc[EN_PRESET]||enc[EN_K1]||enc[EN_K2]||enc[EN_K3]||enc[EN_K4];
+  if(radio_view.active){if(any&&(gesture_btn&(1u<<B_SEL)))dream_ui.held|=1u<<B_SEL;}
+  else if(dream_ui.page!=ITINERA){
+   if(any&&(gesture_btn&(1u<<B_ENV)))dream_ui.held|=1u<<B_ENV;
+   const int fine=(dream_ui.page==HARMONY&&enc[EN_K4])||(dream_ui.page==SYSTEM&&enc[EN_K1]);
+   const int selected=clamp(dream_ui.track,0,md_active_tracks()-1);
+   const int next_track=menu_btn&menu_mask?selected:clamp(selected+enc[EN_SELECT],0,md_active_tracks()-1);
+   const int voice=enc[EN_ALGO]&&!(p->kit.enabled&&next_track==3);
+   if((fine||voice)&&(gesture_btn&(1u<<B_SEL))){dream_ui.held|=1u<<B_SEL;bank_armed=-1;}
+  }
+ }
+ if(enc[EN_SELECT]&&dream_ui.help<0&&!radio_view.active&&dream_ui.page!=ITINERA&&md_pending_biome()<0&&bank_pending<0)
+  dream_ui.held|=menu_btn&menu_mask;
  const unsigned pressed=btn&~dream_ui.btn;
  const unsigned released=help_buttons(btn,now);
  // SEL plus either octave key visits the previous/next page in this menu.
@@ -1514,7 +1561,7 @@ void app_input_only(void) {
   if(!was_radio)radio_knob_at=0;
   if(!was_radio||old_chapter!=radio_view.chapter||old_biome!=radio_view.biome){radio_activity=now;dream_ui.dirty=1;}
   dream_ui.btn=btn;dream_ui.keys=keys;dream_ui.held&=btn;
-  for(b=0;b<7;b++)if((d=plat_enc(b))){
+  for(b=0;b<7;b++)if((d=enc[b])){
    if((btn>>B_SEL)&1u)dream_ui.held|=1u<<B_SEL;   /* a SEL held while an encoder turns is a modifier: its release must not KEEP the Biome and end the Dream */
    if(b>=EN_K1&&dream_ui.help<0)radio_nudge(b-EN_K1,d);   /* 2.2: K1-K4 shape the dream */
   }
@@ -1536,28 +1583,28 @@ void app_input_only(void) {
  }
  dream_ui.held&=btn;
  dream_ui.btn=btn;
- if(md_pending_biome()>=0||bank_pending>=0){for(unsigned k=0;k<7;k++)plat_enc(k);dream_ui.keys=keys;return;}
+ if(md_pending_biome()>=0||bank_pending>=0){dream_ui.keys=keys;return;}
  if(dream_ui.page==ITINERA){
-  if(dream_ui.help>=0){for(unsigned k=0;k<7;k++)plat_enc(k);dream_ui.keys=keys;return;}
-  {const int code_digit=plat_enc(EN_SELECT),code_value=plat_enc(EN_PRESET);plat_enc(EN_ALGO);if(!radio_view.active)radio_code_edit(code_digit,code_value);}
-  for(b=0;b<4;b++)if((d=plat_enc(EN_K1+b)))radio_adjust(b,d);
+  if(dream_ui.help>=0){dream_ui.keys=keys;return;}
+  {const int code_digit=enc[EN_SELECT],code_value=enc[EN_PRESET];if(!radio_view.active)radio_code_edit(code_digit,code_value);}
+  for(b=0;b<4;b++)if((d=enc[EN_K1+b]))radio_adjust(b,d);
   dream_ui.keys=keys;
   return;
  }
  if(dream_ui.track>=md_active_tracks())dream_ui.track=md_active_tracks()-1;
  {static const uint8_t menu[4]={B_EDIT,B_SEQ,B_FX,B_GLO};
-  int held=-1;for(int m=0;m<4;m++)if(btn>>menu[m]&1)held=m;
+  int held=-1;for(int m=0;m<4;m++)if(menu_btn>>menu[m]&1)held=m;
   if(page_wheel>=0&&(held<0||menu[held]!=page_wheel))page_wheel=-1;
-  if((d=plat_enc(EN_SELECT))&&held>=0){
+  if((d=enc[EN_SELECT])&&held>=0){
    const int mb=menu[held];
-   dream_dismiss_intro();dream_ui.held|=1u<<mb;dream_ui.help=-1;bank_armed=-1;page_wheel=mb;
+   dream_dismiss_intro();dream_ui.held|=btn&(1u<<mb);dream_ui.help=-1;bank_armed=-1;page_wheel=mb;
    if(page_button(dream_ui.page)!=mb){if(!page_recall(mb))dream_ui.page=page_order[page_first[held]];}
    else page_wheel_move(d,0);
    dream_ui.dirty=1;d=0;
   }}
  if(d&&dream_ui.help<0){dream_dismiss_intro();dream_ui.track=clamp(dream_ui.track+d,0,md_active_tracks()-1);bank_armed=-1;}
- if((d=plat_enc(EN_ALGO))&&dream_ui.help<0&&!(p->kit.enabled&&dream_ui.track==3)){dream_dismiss_intro();dream_cmd(MD_MODEL,dream_ui.track,clamp(p->track[dream_ui.track].model+d,0,MD_MODELS-1));if(dream_ui.page!=VOICE_DETAIL)dream_ui.page=SOUND;}
- if((d=plat_enc(EN_PRESET))&&dream_ui.help<0){dream_dismiss_intro();
+ if((d=enc[EN_ALGO])&&dream_ui.help<0&&!(p->kit.enabled&&dream_ui.track==3)){dream_dismiss_intro();dream_cmd(MD_MODEL,dream_ui.track,clamp(p->track[dream_ui.track].model+d,0,MD_MODELS-1));if(dream_ui.page!=VOICE_DETAIL)dream_ui.page=SOUND;}
+ if((d=enc[EN_PRESET])&&dream_ui.help<0){dream_dismiss_intro();
   if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_BROWSER)browse_move(d);
   else if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_LIST)list_move(d);
   else if(dream_ui.page==MIDI){   /* 2.2: the selected track's sequencer notes out over USB, Off or 1-16 */
@@ -1573,12 +1620,12 @@ void app_input_only(void) {
    id=clamp(id+d,0,MD_TONE_PRESETS-1);dream_cmd(MD_TONE_PRESET,dream_ui.track,id);app_say(md_tone_name(id),"");
   }else{int id=md_biome_step(p->biome_id,d);dream_cmd(MD_SCENE,0,id);app_say(md_biome_name(id),"");}
  }
- for(b=0;b<4;b++)if((d=plat_enc(EN_K1+b))&&dream_ui.help<0) {
+ for(b=0;b<4;b++)if((d=enc[EN_K1+b])&&dream_ui.help<0) {
   dream_dismiss_intro();const md_track *t=&p->track[dream_ui.track];int c=0,v=0,tr=dream_ui.track;
   /* FINE TEMPO: SEL held while the TEMPO knob (HARMONY K4, SYSTEM K1) turns moves the saved tempo by one BPM per click instead of the range's normal step (8 saved BPM at /8 and slower).
    * The knob turn consumes the held SEL exactly like a SEL + octave chord: releasing it neither mutes, nor keeps the setting (HARMONY), nor opens help; a SEL press that never meets the knob is unchanged. */
-  const int fine=((btn>>B_SEL)&1u)&&((dream_ui.page==HARMONY&&b==3)||(dream_ui.page==SYSTEM&&b==0));
-  if(fine){dream_ui.held|=1u<<B_SEL;bank_armed=-1;}
+  const int fine=((gesture_btn>>B_SEL)&1u)&&((dream_ui.page==HARMONY&&b==3)||(dream_ui.page==SYSTEM&&b==0));
+  /* SEL was consumed before release dispatch, including a coalesced release. */
   if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_BROWSER){
    if(b==0)browse_change_filter(d);
    if(b==1)browse_move(d);

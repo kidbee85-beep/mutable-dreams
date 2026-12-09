@@ -1,49 +1,59 @@
-# Mutable Dreams 2.5 TEST for the M-VAVE FM-1
+# Mutable Dreams 2.5 TEST.2 for the M-VAVE FM-1
 
-An independent six-track instrument by **Kid Bunka**, with Biomes, generative sequencing, hands-on synthesis and a living visual world.
+An independent six-track instrument by **Kid Bunka**, with Biomes, generative sequencing and a living visual world.
 
-This branch is the source snapshot for **TEST build 7D583A5F**. It is a prerelease for Sarmiento / Funkelectric and other testers. **Public 2.4 remains the stable release.**
+**TEST build D06042DC** refines controls and display motion. Listening and playing acceptance are pending. **Public 2.4 remains stable.**
 
-- [2.5 TEST download and notes](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.5.0-test.1)
+- [TEST.2 download and notes](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.5.0-test.2)
 - [Stable 2.4](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.4)
-- [Public project and stable Web Studio](https://kidbee85-beep.github.io/mutable-dreams/)
-- [Features and qualification](docs/test-2.5/Candidate-Features-EN.txt)
+- [Public project / stable Web Studio](https://kidbee85-beep.github.io/mutable-dreams/)
+- [All 2.5 features and qualification](docs/test-2.5/Candidate-Features-EN.txt)
+- [New interaction changes](docs/test-2.5/Interaction-Changes-EN.txt)
 - [Playing/listening checklist](docs/test-2.5/Testplan-EN.txt)
-- [Interaction changes](docs/test-2.5/Interaction-Changes-EN.txt)
-- [Proposed visualizer collaboration](docs/test-2.5/Visualizer-Handoff-EN.txt) — no third-party visualizer is integrated yet.
+- [Proposed visualizer collaboration](docs/test-2.5/Visualizer-Handoff-EN.txt)
 
-## In this test
+## Changes since TEST.1
 
-Tempo down to 0.9375 BPM (displayed as 0.94), revised +6 dB Level Match, a longer room, temporary Room Hold, fifth-up/down-octave Shimmer 2 and Echo Wow/Flutter. Independent Delay Send and Room Send LFO targets join the existing Grain targets. Eight Night Worlds and four Day Worlds bring the factory collection to **312 entries including Blank**; 664 Tone starting points and 24 engines remain available.
+- Hold ENV while editing: release keeps the edit. Plain ENV still undoes; a long hold opens help.
+- SEL + ALGO changes a voice without an added Mute on release.
+- Fine Tempo and menu + SELECT also handle a detent received with the button release. A fresh following tap works normally. Ordinary SEL + other Harmony knobs retains KEEP SETTING.
+- A new unsaved Biome-load question requires a **fresh SEL press**; an already held SEL cannot discard edits on release. Display and screen-reader instructions explain this.
+- Decorative easing follows fixed 16 ms steps with a fractional carry. Shape motion and phase handle different update cadences, clock rollover and bounded gaps. Actual numbers and STILL mode remain immediate.
+- Off-tile label work is skipped with exact pixel parity; the native Journey source bar reaches its endpoint at entry 272.
 
-The package adds six importable Extra World compositions and four labelled room-motion variants, preset search, import inspection, matching help and MIDI performance recipes. It also improves numeric slider stability, SEL fine tempo, Dream modifier release, WebStudio state handling and off-canvas drawing.
+![Fresh SEL confirmation on the actual FM-1](docs/test-2.5/Images/Candidate-Fresh-SEL-Prompt.png)
+![Journey endpoint on the actual FM-1](docs/test-2.5/Images/Candidate-Journey-End-272.png)
 
-Normal-firmware A-B-A tests on one FM-1 measured **21.07% and 19.88% more completed app display frames** in two fixed 20-second input/load fixtures. These figures do not measure LCD refresh, physical encoder latency, whole-core utilisation or a universal speedup. No new audio/USB/nonfinite/worker errors or ECO reductions occurred in those windows. Historical long-run and physical persistence checks are documented separately with their exact builds and scopes.
+## Sound features in 2.5
 
-The linked image leaves **63,220 bytes of flash** and **22,500 bytes of SRAM**, including the fixed 8,192-byte reserve (14,308 bytes above it). Free memory does not guarantee audio CPU headroom.
+Tempo down to 0.94 BPM, revised +6 dB Level Match, a longer room, temporary Room Hold, fifth-up/down-octave Shimmer 2, Echo Wow/Flutter and independent Delay/Room Send LFO targets. Eight Night Worlds and four Day Worlds bring the factory collection to 312 entries including Blank. Six Extra World compositions and four labelled variants are importable files. The existing 24 engines and 664 Tone starting points remain available. See the enclosed notes for all details.
 
-## Install, test and return
+## Measured scope
 
-Use the attached `Mutable-Dreams-2.5-7D583A5F-TEST.zip`. Read `README-FIRST.txt`, `STATUS.txt` and `Notes/Testplan-EN.txt` before installing. Back up saved banks and unsaved live edits separately and retain untouched pre-update 2.4 backups. The package includes the exact firmware, its matching local Web Studio, CLI installation instructions and the public 2.4 return image. Check SHA-256 before use.
+On one FM-1, a normal-firmware **7D–D060–7D A-B-A** passed six 20-second input/load windows. App-frame differences were +0.39% and -0.57% in the two fixtures: reference-level throughput. No extra frame-rate, LCD-refresh, whole-core or physical encoder-latency gain is claimed. Candidate peak audio callback was 3647 us of 5804; no new audio/USB/nonfinite/worker errors or ECO reductions occurred in those windows.
 
-Firmware SHA-256: `4c5eb2fd3212a2d1f1fbf4b947df9cd32a07cd7bf685c1ea410ef3a152f1ea2e`.
+Native input/help/reader, actual WASM/editor/transfer, packaged browser and 2,784,000 old/new text-tile pixel comparisons passed. Exact shared-poll inputs are native simulator evidence. Actual device ENV/SEL-ALGO/fresh-confirmation gestures also passed. Original 22 saved objects plus live/UI/preferences/MIDI returned exactly under public 2.4.
 
-Use a localhost server for the included Web Studio and a Web-MIDI-capable browser for hardware editing. Browser saves and hardware banks are separate. Public website/manual/installer links still describe stable 2.4. The main branch and public website are not replaced by this test branch.
+Linked cost versus TEST.1: **464 flash bytes and 48 static SRAM bytes**. Free: **62,756 flash bytes**, **22,452 SRAM bytes including the fixed 8,192-byte reserve** (14,260 above it). Free memory does not guarantee CPU headroom.
 
-## Known limits
+## Install and known limits
 
-- Playing feel and subjective listening acceptance remain pending. Measurements cover one physical FM-1; other flash/board variants and external MIDI hardware combinations need their own checks. Dense settings may still require ECO.
-- Journey portable factory references cover the first **272 entries including Blank**. Newer factory/imported worlds can be loaded as the home project and used via **This Biome**. References to several separate newer factory worlds or other User Bank slots are not implemented. Web controls now show the actual supported range. A future expansion needs storage/migration and downgrade testing.
-- Room Hold is temporary and level dependent, not an indefinite freeze. Granular audio is temporary RAM, not part of saved banks or exported Biomes. Shimmer 2 type is a global preference, not an exported Biome parameter.
-- Short ENV+encoder release can invoke Undo; SEL+ALGO may change page before the ordinary SEL release action. These existing interactions remain for compatibility and need playing feedback before a broader modifier redesign.
-- Existing animation pacing still adapts to audio load and the MOTION setting. No 60 FPS claim is made.
+Download `Mutable-Dreams-2.5-D06042DC-TEST.zip`, check `SHA256SUMS.txt`, and read `README-FIRST.txt` and `Notes/Testplan-EN.txt` before installing. Back up saved banks and unsaved live edits separately; retain untouched pre-update 2.4 backups. The bundle includes the exact firmware, matching local Web Studio/help, Extra Worlds, source, CLI instructions and the public 2.4 return image. Serve the included Web Studio from localhost. Browser banks and hardware banks are separate.
+
+Firmware SHA-256: `6ef8e91d76cd35af44876a5ea00db137200219fc243a0455932e17c5948d0d27`.
+
+- Measurements cover one physical FM-1. Other board/flash variants, external MIDI combinations and subjective listening/feel require their own checks. Dense settings may need ECO.
+- Journey portable references cover the first **272 factory entries including Blank**. Load a newer factory/imported world as home and use **This Biome**. Several separate newer references and references to other User Bank slots are not implemented.
+- Hold is temporary and level dependent. Granular audio is temporary RAM. Shimmer 2 type is a global preference, not an exported Biome parameter.
+- Historical long-run and real-SEL/full-power-disconnected storage checks belong to their documented earlier builds; no new power-disconnected D060 test is claimed.
+- No third-party visualizer is integrated yet. The checklist prepares an optional collaboration.
+
+Public main, stable website and latest stable 2.4 are not replaced by this branch.
 
 ## Build and provenance
 
-Read [BUILDING-2.5-TEST.txt](BUILDING-2.5-TEST.txt) first; the older BUILDING documents are historical references. External Jieli/AC79 toolchains and the WASI SDK are required for their targets and are not distributed here. A local rebuild requires its own qualification; byte-identical binary output is not promised.
+Read [BUILDING-2.5-TEST.txt](BUILDING-2.5-TEST.txt) first; older BUILDING documents are historical. External toolchains/SDKs are separate dependencies. Rebuilds require their own qualification; byte-identical binary output is not promised.
 
-`SOURCE-TEST-2.5.json` lists SHA-256 for every selected source member. The internal firmware-input revision is `665ad0c686aa893a4d0cb1538eda83f2c94e1b7b`; the source/Web revision is `2d7bd9db54ef588d973a76b8f43f7852e53106c6`. Their `app/` and `base/` files are byte-identical. These are private development provenance identifiers, not claims that those commits exist on GitHub. This public commit contains the selected verified source snapshot and documentation, parented onto the existing public history; it excludes private development history, device data and recordings.
+`SOURCE-TEST-2.5.json` hashes each selected source member. Private firmware-input revision: `b6a44d4fa9f881ac4d65f20b6d87efa34532081a`; source/test revision: `e5c959454089aa6197a73d106854d40911bb63d4`. App/base files are byte-identical. Those IDs describe internal provenance and are not claims that those private commits exist on GitHub. This public commit contains only the verified snapshot and documentation, parented onto the prior public TEST history. Private history, device banks and recordings are excluded.
 
-## Credits
-
-Created by Kid Bunka. Thank you to **Sarmiento / Funkelectric**, our collaborators and everyone testing and sharing feedback. Selected DSP by Émilie Gillet / Mutable Instruments; platform and component authors retain their original notices. See the included licence files and component notices for the applicable licences.
+Created by **Kid Bunka**. Thank you to **Sarmiento / Funkelectric** and everyone testing and sharing feedback. Selected DSP by Émilie Gillet / Mutable Instruments; platform/component authors retain their original notices. See included licences and component notices.

@@ -1,5 +1,5 @@
-Firmware build inputs: 665ad0c686aa893a4d0cb1538eda83f2c94e1b7b. Source/Web snapshot: 2d7bd9db54ef588d973a76b8f43f7852e53106c6.
-app/ and base/ are byte-identical between these commits. Only Web and tests differ.
+Firmware build inputs: b6a44d4fa9f881ac4d65f20b6d87efa34532081a. Source/Web snapshot: e5c959454089aa6197a73d106854d40911bb63d4.
+app/ and base/ are byte-identical between these commits. Only tests differ.
 All original licences/notices are retained in the selected source archive.
 Python3.11+, Pillow, C/C++ compiler and Node are required; WASI SDK34.0 for Web.
 Host: MD_APP_VERSION=2.5 python3 tools/build_local.py host --sanitize
