@@ -1,0 +1,33 @@
+wait 3400
+page 28
+spin K1 9
+wait 180
+expect lfo_target 9
+shot Delay-LFO-A.png
+press FX
+wait 900
+expect help 0
+shot Delay-LFO-A-Help.png
+release FX
+expect page 28
+expect lfo_target 9
+tap HOME
+expect help -1
+page 29
+spin K1 10
+spin K3 30
+wait 180
+expect lfo2_target 10
+shot Reverb-LFO-B.png
+press FX
+wait 900
+expect help 0
+shot Reverb-LFO-B-Help.png
+release FX
+expect page 29
+expect lfo2_target 10
+tap HOME
+expect help -1
+expect invalid 0
+expect queue_drops 0
+expect patch_valid 1

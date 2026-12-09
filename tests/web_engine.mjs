@@ -2,7 +2,8 @@ import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:asser
 const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');let Processor;globalThis.currentTime=0;const messages=[];
 globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage:m=>messages.push(m)}}};globalThis.registerProcessor=(name,p)=>{Processor=p};
 vm.runInThisContext(fs.readFileSync(root+'/web/app_worklet.js','utf8'));vm.runInThisContext(fs.readFileSync(root+'/web/worklet.js','utf8').replace('import "./app_worklet.js";',''));
-const f=new Processor();await f.onMessage({type:'load',wasm:fs.readFileSync(root+'/app/build/wasm/dreams.wasm'),master:2400,store:{}});assert(messages.some(m=>m.type==='ready'));const out=[[new Float32Array(128),new Float32Array(128)]];let peak=0;
+const build=process.env.MD_BUILD_ROOT||root+'/app/build';
+const f=new Processor();await f.onMessage({type:'load',wasm:fs.readFileSync(build+'/wasm/dreams.wasm'),master:2400,store:{}});assert(messages.some(m=>m.type==='ready'));const out=[[new Float32Array(128),new Float32Array(128)]];let peak=0;
 function render(n){for(let b=0;b<n;b++){globalThis.currentTime+=128/44100;f.process([],out);for(const a of out[0])for(const x of a){assert(Number.isFinite(x));assert(Math.abs(x)<=1);peak=Math.max(peak,Math.abs(x));}if(messages.length>300)messages.splice(0,250)}}
 render(1200);
 for(let page=0;page<44;page++){await f.onMessage({type:'app',cmd:'page',v:page});render(35);assert.equal(f.ex.dream_value(100,0),page);for(let k=0;k<4;k++)assert(Number.isFinite(f.ex.dream_raw_knob(page,0,k)))}
@@ -24,7 +25,7 @@ command(45,160);render(2);command(114,0);render(2); // arms overwrite, leaves ol
 command(113,0);render(2);assert.equal(f.ex.dream_value(119,0),15);f.ex.web_buttons(2);f.ex.dream_input_edge();render(2);f.ex.web_buttons(0);f.ex.dream_input_edge();render(2);assert.deepEqual([...new Uint8Array(f.mem.buffer,f.ex.dream_patch_data(),2604)],saved);
 command(112,1);command(111,63);command(114,0);render(2);assert(f.ex.web_store_len(22)>0);
 const stores={};for(let i=0;i<f.ex.web_nobj();i++){const n=f.ex.web_store_len(i);if(n>0)stores[i]=[...new Uint8Array(f.mem.buffer,f.ex.web_store(i),n)];}
-const g=new Processor();await g.onMessage({type:'load',wasm:fs.readFileSync(root+'/app/build/wasm/dreams.wasm'),master:2400,store:stores});g.ex.dream_command(111,0,15);g.ex.dream_command(113,0,0);
+const g=new Processor();await g.onMessage({type:'load',wasm:fs.readFileSync(build+'/wasm/dreams.wasm'),master:2400,store:stores});g.ex.dream_command(111,0,15);g.ex.dream_command(113,0,0);
 assert.deepEqual([...new Uint8Array(g.mem.buffer,g.ex.dream_patch_data(),2604)],saved);
 // Every new warm tone renders without invalid output.
 for(let id=160;id<208;id++){command(45,id);render(2);f.ex.web_midi_in(0,(0x90<<8)|(48<<16)|(100<<24)|9);render(100);f.ex.web_midi_in(0,(0x80<<8)|(48<<16)|8);render(100);}

@@ -1,0 +1,184 @@
+# UX pilot: SEL held + TEMPO knob = one saved BPM per click (HARMONY K4, SYSTEM K1). Host simulator on the real app; not a device test.
+wait 3400
+pages_reset
+# --- slow range /32: the saved tempo is 32 times the heard one, the normal knob step is 8 saved BPM (0.25 BPM heard)
+page 11
+wait 100
+tap REC
+tap REC
+wait 100
+expect look_set 2
+spin K3 9
+expect tempo_range 5
+journey 15 0 100
+wait 100
+expect tempo 100
+page 9
+wait 100
+expect page 9
+spin K4 1
+wait 40
+expect tempo 108
+spin K4 -1
+wait 40
+expect tempo 100
+# fine step with SEL held; the SEL is consumed by the knob turn
+expect selected_muted 0
+expect keep_setting 0
+press SEL
+wait 30
+spin K4 1
+wait 40
+expect tempo 101
+spin K4 3
+wait 40
+expect tempo 104
+spin K4 -2
+wait 40
+expect tempo 102
+spin K4 1
+wait 40
+spin K4 -1
+wait 40
+spin K4 1
+wait 40
+expect tempo 103
+wait 1200
+expect help -1
+release SEL
+wait 100
+expect help -1
+expect selected_muted 0
+expect keep_setting 0
+expect page 9
+# the knob without SEL is back to the normal step
+spin K4 1
+wait 40
+expect tempo 111
+# a SEL tap that never meets the knob keeps its job on this page (KEEP SETTING)
+tap SEL
+wait 50
+expect keep_setting 1
+tap SEL
+wait 50
+expect keep_setting 0
+# SEL held while ANOTHER knob turns is not a fine-tempo gesture: it is not consumed (the release is a normal SEL tap)
+press SEL
+spin K3 1
+release SEL
+wait 100
+expect keep_setting 1
+tap SEL
+wait 50
+expect keep_setting 0
+# limits: fine steps stop at 30 and 220
+journey 15 0 31
+wait 50
+press SEL
+spin K4 -5
+wait 40
+expect tempo 30
+release SEL
+journey 15 0 219
+wait 50
+press SEL
+spin K4 5
+wait 40
+expect tempo 220
+release SEL
+wait 50
+# --- SYSTEM page, K1
+journey 15 0 100
+wait 50
+page 5
+wait 100
+spin K1 1
+wait 40
+expect tempo 108
+press SEL
+spin K1 1
+wait 40
+expect tempo 109
+spin K1 -3
+wait 40
+expect tempo 106
+release SEL
+wait 100
+expect selected_muted 0
+expect help -1
+tap SEL
+wait 50
+expect selected_muted 1
+tap SEL
+wait 50
+expect selected_muted 0
+# SEL held long enough for help, no knob: help opens (as before), the knob is ignored while help is open
+press SEL
+wait 1000
+expect help 1
+spin K1 1
+wait 40
+expect tempo 106
+release SEL
+wait 100
+expect help 1
+expect selected_muted 0
+tap SEL
+wait 50
+expect help -1
+expect selected_muted 0
+# --- normal range /1: the normal step is already 1; the gesture still consumes SEL
+page 11
+wait 50
+expect look_set 2
+spin K3 -9
+wait 40
+expect tempo_range 0
+journey 15 0 100
+page 9
+wait 50
+spin K4 1
+wait 40
+expect tempo 101
+press SEL
+spin K4 1
+wait 40
+expect tempo 102
+release SEL
+wait 100
+expect keep_setting 0
+# --- range /4: normal 4 saved BPM, fine 1
+page 11
+wait 50
+expect look_set 2
+spin K3 2
+wait 40
+expect tempo_range 2
+journey 15 0 100
+page 9
+wait 50
+spin K4 1
+wait 40
+expect tempo 104
+press SEL
+spin K4 1
+wait 40
+expect tempo 105
+release SEL
+wait 100
+# --- a pending Biome load takes the encoders and SEL first: the gesture changes nothing
+level 0 600
+wait 50
+expect unsaved 1
+scene 5
+wait 100
+expect pending_biome 5
+journey 15 0 100
+wait 50
+press SEL
+spin K4 1
+wait 40
+expect tempo 100
+spin K4 -1
+wait 40
+expect tempo 100

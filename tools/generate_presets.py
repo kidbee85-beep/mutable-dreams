@@ -660,6 +660,18 @@ v24_start=len(biomes)
 extend_voices_24(tones,biomes,tone_fields,len(families)+3)
 for index,biome in zip((9,47,84,118,153,188,224,262,28,65,104,139,176,211,246,281,19,75,125,200),range(v24_start,len(biomes))):
  browse_order.insert(index,biome)
+# 2.5: eight dark Biomes (Night Worlds), spread through the wheel; every older position keeps its order.
+from dark_25 import FAMILY as D25_FAMILY, SHORT as D25_SHORT, extend_dark_25
+d25_start=len(biomes)
+extend_dark_25(tones,biomes,tone_fields,len(families)+4)
+for index,biome in zip((15,61,97,133,171,207,243,283),range(d25_start,len(biomes))):
+ browse_order.insert(index,biome)
+# 2.5 package A of the sound variety: four bright / rhythmic / floating Biomes (Day Worlds), appended; every older position keeps its order.
+from variety_25 import FAMILY as V25_FAMILY, SHORT as V25_SHORT, extend_variety_25
+v25_start=len(biomes)
+extend_variety_25(tones,biomes,tone_fields,len(families)+5)
+for index,biome in zip((32,112,192,266),range(v25_start,len(biomes))):
+ browse_order.insert(index,biome)
 # A few 2.0 pieces have an authored loop. Each starts on the chosen Biome;
 # later sections use related ensembles and keep the indicated voice slots.
 biome_by_name={b['name']:b for b in biomes}
@@ -677,10 +689,23 @@ for name,sections in (
   assert 1<=bars<=64 and 0<=keep<64
   journey.append(dict(biome=other['id'] if target else None,bars=bars,keep=keep))
  b['journey']=dict(mode='loop',sections=journey)
+# 2.5: the 1.1 Hearth tones repeat their pattern every four (j % 4), so Hearth Amber/Shelter/Wool/Moon (204-207) were exact copies of Hearth Candle/Linen/Dusk/Willow
+# (192-195). IDs and names stay; each becomes a different voice (other engine and character). Applied LAST, after every Biome is built: an earlier change moves the
+# per-model tone pools the atlas generator draws from and reshuffles old Biomes. Only the tracks that use these four tones take the new values.
+HEARTH_FIX={204:dict(model=11,tone=700,harm=640,shape=420,attack=140,decay=820,cutoff=540,resonance=30,filter=2,breathe=160),   # Amber: a warm Satin saw
+            205:dict(model=10,tone=480,harm=420,shape=560,attack=380,decay=900,cutoff=600,resonance=0,filter=2,breathe=240),    # Shelter: a Mellow pad
+            206:dict(model=18,tone=340,harm=480,shape=500,attack=520,decay=930,cutoff=620,resonance=0,filter=2,breathe=220),    # Wool: a bowed voice
+            207:dict(model=7,tone=360,harm=520,shape=430,attack=650,decay=940,cutoff=640,resonance=0,filter=2,breathe=260)}     # Moon: a choir
+for tid,fix in HEARTH_FIX.items():
+ assert tones[tid]['name']=='Hearth '+['Amber','Shelter','Wool','Moon'][tid-204]
+ tones[tid].update(fix)
+for b in biomes:
+ for ti,track in zip(b['tones'],b['tracks']):
+  if ti in HEARTH_FIX:track.update({k:tones[ti][k] for k in tone_fields})
 assert sorted(browse_order)==list(range(len(biomes)))
 assert all([t['model'] for t in biomes[a]['tracks']]!=[t['model'] for t in biomes[b]['tracks']]
            for a,b in zip(browse_order,browse_order[1:]))
-catalog=dict(version='private development',families=families+[LAYERS_FAMILY,DARK_FAMILY,BLOOM_FAMILY,V24_FAMILY],family_short=short_names+[LAYERS_SHORT,DARK_SHORT,BLOOM_SHORT,V24_SHORT],tone_fields=tone_fields,tones=tones,biomes=biomes,browse_order=browse_order)
+catalog=dict(version='private development',families=families+[LAYERS_FAMILY,DARK_FAMILY,BLOOM_FAMILY,V24_FAMILY,D25_FAMILY,V25_FAMILY],family_short=short_names+[LAYERS_SHORT,DARK_SHORT,BLOOM_SHORT,V24_SHORT,D25_SHORT,V25_SHORT],tone_fields=tone_fields,tones=tones,biomes=biomes,browse_order=browse_order)
 assert all(0<=b['family']<len(catalog['family_short']) for b in biomes), 'Factory family outside label table'
 (R/'presets/catalog.json').write_text(json.dumps(catalog,indent=2,ensure_ascii=False)+'\n')
 # Pack the fields used together on recall into three aligned 32-bit words.
@@ -752,12 +777,99 @@ for values in factory_values:
  for f in list(range(TONE_FIELD,TONE_FIELD+6))+stored(values):columns[f].append(values[f])
 minimums=[min(c) if c else 0 for c in columns]
 widths=[(max(c)-lo).bit_length() if c else 0 for c,lo in zip(columns,minimums)]
+# 2.5 (compact custom tracks): 752 tracks keep tone_preset -1 and used to store all ten tone fields. Each now names the factory tone of the SAME
+# model that differs least (ties: lowest ID) and stores only the fields that differ. The loader returns the identical md_patch: tone_preset
+# stays -1 for them, every other field is bit-exact (tests/factory_dump.cpp, checked below with a reference decoder).
+# Row: six tone IDs (a custom track holds its base ID), one bit "this row has custom tracks", then six bits (custom track flags) only in such rows;
+# then the fields in order; a custom track reads one "differs" bit for each tone field except model, and the stored value only when it is set.
+old_widths=widths[:]                      # the widths of the previous encoding rank the bases
+tones_by_model={}
+for t in tones:tones_by_model.setdefault(t['model'],[]).append(t)
+MODEL_K=fields.index('model')
+def custom_plan(b):
+ """per track: None (a factory tone as before), or (base ID, tone fields that differ)"""
+ plan=[]
+ for t,tid in enumerate(b['ids_orig']):
+  if tid>=0:plan.append(None);continue
+  tr=b['tracks'][t];best=None
+  for base in tones_by_model[tr['model']]:
+   diff=[k for k in fields if k in tone_fields and k!='model' and base[k]!=tr[k]]
+   cost=sum(old_widths[TRACK_FIELD+t*len(fields)+fields.index(k)] for k in diff)
+   if best is None or cost<best[0]:best=(cost,base['id'],diff)
+  plan.append((best[1],best[2]))
+ return plan
+plans=[];ids_new=[]
+for b,values in zip(biomes,factory_values):
+ b['ids_orig']=values[TONE_FIELD:TONE_FIELD+6]
+ plan=custom_plan(b);plans.append(plan)
+ ids_new.append([p[0] if p else tid for p,tid in zip(plan,b['ids_orig'])])
+def row_fields(values,plan,ids):
+ """absolute field numbers stored in the row, in loader order, as ('v',field) values or ('b',n) one-bit flags with their value"""
+ ops=[]
+ for f in range(160):
+  if TONE_FIELD<=f<TONE_FIELD+6:continue
+  if TRACK_FIELD<=f<TRACK_FIELD+6*len(fields):
+   t,k=divmod(f-TRACK_FIELD,len(fields))
+   if ids[t]>=0 and (tone_mask>>k)&1:
+    if plan[t] is None or k==MODEL_K:continue
+    differs=fields[k] in plan[t][1]
+    ops.append(('flag',int(differs)))
+    if differs:ops.append(('v',f))
+    continue
+  ops.append(('v',f))
+ return ops
+columns=[[] for _ in range(160)]
+rows_ops=[]
+for values,plan,ids in zip(factory_values,plans,ids_new):
+ for t in range(6):columns[TONE_FIELD+t].append(ids[t])
+ ops=row_fields(values,plan,ids);rows_ops.append(ops)
+ for op in ops:
+  if op[0]=='v':columns[op[1]].append(values[op[1]])
+minimums=[min(c) if c else 0 for c in columns]
+widths=[(max(c)-lo).bit_length() if c else 0 for c,lo in zip(columns,minimums)]
 blob=[];offsets=[]
-for values in factory_values:
- packed=shift=0
- for f in list(range(TONE_FIELD,TONE_FIELD+6))+stored(values):
-  packed|=(values[f]-minimums[f])<<shift;shift+=widths[f]
- offsets.append(len(blob));blob+=list(packed.to_bytes((shift+7)//8,'little'))
+def reference_decode(row_bytes_at):
+ """the loader's algorithm in Python (tests the encoding against the original fields)"""
+ pos=[row_bytes_at*8]
+ def bits(n):
+  v=0
+  for i in range(n):
+   v|=((blob[pos[0]>>3]>>(pos[0]&7))&1)<<i;pos[0]+=1
+  return v
+ def take(f):return minimums[f]+bits(widths[f])
+ tid=[take(TONE_FIELD+t) for t in range(6)];custom=[0]*6
+ if bits(1):
+  m=bits(6);custom=[(m>>t)&1 for t in range(6)]
+ out=[0]*160
+ for t in range(6):out[TONE_FIELD+t]=-1 if custom[t] else tid[t]
+ for f in range(160):
+  if TONE_FIELD<=f<TONE_FIELD+6:continue
+  if TRACK_FIELD<=f<TRACK_FIELD+6*len(fields):
+   t,k=divmod(f-TRACK_FIELD,len(fields))
+   if tid[t]>=0 and (tone_mask>>k)&1:
+    tn=tones_by_id[tid[t]]
+    if custom[t] and k!=MODEL_K and bits(1):out[f]=take(f)
+    else:out[f]=tn[fields[k]]
+    continue
+  out[f]=take(f)
+ return out,(pos[0]+7)>>3
+for values,plan,ids,ops in zip(factory_values,plans,ids_new,rows_ops):
+ offsets.append(len(blob));acc=0;n=0
+ def put(v,w):
+  global acc,n
+  acc|=v<<n;n+=w
+ for t in range(6):put(ids[t]-minimums[TONE_FIELD+t],widths[TONE_FIELD+t])
+ cm=sum(1<<t for t,p in enumerate(plan) if p is not None)
+ put(1 if cm else 0,1)
+ if cm:put(cm,6)
+ for op in ops:
+  if op[0]=='flag':put(op[1],1)
+  else:put(values[op[1]]-minimums[op[1]],widths[op[1]])
+ blob+=list(acc.to_bytes((n+7)//8,'little'))
+for values,at,end in zip(factory_values,offsets,offsets[1:]+[len(blob)]):
+ decoded,used=reference_decode(at)
+ assert decoded==list(values),'row mismatch at %d'%at
+ assert used==end,'the loader would read past or short of its row at %d'%at   # no read beyond the row, the last row ends at the blob end
 assert len(blob)<65536
 lines+=['};',
         'static_assert(offsetof(md_patch,ext)==652,"factory prefix layout");',
@@ -777,15 +889,33 @@ lines+=['};','static const uint16_t biome_browse_order[MD_BIOMES]={'+','.join(ma
         'static const WarmScene warm_scenes[MD_RULE_FIRST_BIOME-MD_WARM_FIRST_BIOME]={']
 for b in biomes[legacy_count:rule_start]:lines.append('{'+','.join(map(str,b['warm_fx']))+'},')
 lines+=['};',
- 'struct RuleScene { uint16_t mix,room,delay,feedback,noise,first; uint8_t count,lengths[6]; };',
+ 'struct RuleScene { uint16_t mix,room,delay,feedback,noise,first; uint8_t lengths[6]; };',
  'static const RuleScene rule_scenes[MD_BIOMES-MD_RULE_FIRST_BIOME]={']
-events=[]
+# 2.5 compact rule events: per Biome a byte-aligned LSB-first bit stream: six 16-bit step masks (sequence 0..5), then for every set
+# step in (sequence, step) order: note 7, velocity 7, gate-differs 1 [gate 7 if set, else 100], rule 2. The loader replays that order.
+class Bits:
+ def __init__(s):s.v=0;s.n=0
+ def put(s,value,width):
+  assert isinstance(value,int) and 0<=value<1<<width,(value,width);s.v|=value<<s.n;s.n+=width
+ def data(s):return list((s.v).to_bytes((s.n+7)//8,'little'))
+rule_bytes=[]
 for b in biomes[rule_start:]:
- ev=b['rule_events']
- lines.append('{'+','.join(map(str,[*b['rule_fx'],len(events),len(ev)]))+',{'+','.join(map(str,b['rule_lengths']))+'}},')
- events.extend(ev)
-lines+=['};','static const uint32_t rule_events[]={']
-for ev in events:lines.append(f'0x{pack_fields(zip(ev,(3,5,7,7,7,2))):08x}u,')
+ ev=b['rule_events'];seen={}
+ for seq,step,note,vel,gate,rule in ev:
+  assert 0<=seq<6 and 0<=step<16 and (seq,step) not in seen,(b['name'],seq,step);seen[(seq,step)]=(note,vel,gate,rule)
+ assert list(seen)==sorted(seen),b['name']
+ bits=Bits()
+ for seq in range(6):bits.put(sum(1<<st for (q,st) in seen if q==seq),16)
+ for (seq,step),(note,vel,gate,rule) in sorted(seen.items()):
+  bits.put(note,7);bits.put(vel,7)
+  if gate==100:bits.put(0,1)
+  else:bits.put(1,1);bits.put(gate,7)
+  bits.put(rule,2)
+ lines.append('{'+','.join(map(str,[*b['rule_fx'],len(rule_bytes)]))+',{'+','.join(map(str,b['rule_lengths']))+'}},')
+ rule_bytes.extend(bits.data())
+assert len(rule_bytes)<65536
+lines+=['};','static const uint8_t rule_events[]={']
+for i in range(0,len(rule_bytes),40):lines.append(','.join(map(str,rule_bytes[i:i+40]))+',')
 lines+=['};',
  'struct FactoryJourney { uint16_t biome; uint8_t length; md_journey_section section[3]; };',
  'static const FactoryJourney factory_journeys[]={']

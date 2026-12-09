@@ -9,9 +9,14 @@
  * cmd 22 reports the USB audio packets, buffer errors and minimum/maximum fill.
  * ACK for cmd 2 means queued, not applied: verify with subsequent snapshot.
  */
-static uint8_t md_stored_snapshot[3840];
+/* 2.5 K1: this buffer is also lent to a USB restore / resource transfer (APP_BACKUP_BUF, app.h), which overwrites it. Both
+ * run synchronously in the main loop, never between two lines of this file, but they can run BETWEEN two SysEx requests of
+ * one snapshot read. base/device/unity.c rs_begin() calls app_panic() before the first byte of either; app_panic() (app.c)
+ * calls md_stored_invalidate(): size 0 and a new generation, so every later cmd 5 answers 3 until a new snapshot is taken. */
+uint8_t md_stored_snapshot[3840] __attribute__((aligned(4)));
 static uint32_t md_stored_size;
 static uint8_t md_stored_generation;
+static void md_stored_invalidate(void){md_stored_size=0;md_stored_generation=(md_stored_generation+1)&127;}
 #include "editor.c"
 int app_sysex(const uint8_t *p,uint32_t n){
  if(n<3||p[0]!=0x7d||p[1]!=0x4d||p[2]!=0x44)return 0;
@@ -55,6 +60,14 @@ int app_sysex(const uint8_t *p,uint32_t n){
   uint32_t w[12]={0x4d584332u,1,4,(uint32_t)plat_stack_left(PLAT_STK_MAIN),(uint32_t)plat_stack_left(PLAT_STK_IRQ),(uint32_t)plat_stack_left(PLAT_STK_C1),APP_BLOCK,MD_RATE,(uint32_t)((uintptr_t)_ustack_top-(uintptr_t)_ustack_lo),(uint32_t)((uintptr_t)_sstack_top-(uintptr_t)_sstack_lo),2816,256};
   memcpy(raw,w,sizeof w);len=sizeof w;
  }
+#ifdef MD_CPU2_FX
+ else if(p[3]==31&&n==5){
+  /* MBT1: completed FX boot cases, elapsed ticks, ticks per microsecond.
+   * A zero count means unavailable/failed; cmd27 supplies worker status. */
+  const uint32_t w[]={0x3154424du,1,mix2_fx_boot_cases,mix2_fx_boot_ticks,24};
+  memcpy(raw,w,sizeof w);len=sizeof w;
+ }
+#endif
  else if(p[3]==27&&(n==5||n==7)){
   uint32_t f=plat_lock();
   if(n==7){if(md_playing())tx[6]=4;
@@ -88,8 +101,8 @@ int app_sysex(const uint8_t *p,uint32_t n){
   memcpy(raw,w,sizeof w);len=sizeof w;
  }
  else if(p[3]==21&&n==5){
-  /* Phrase Tools (bit 0), exact replay (bit 1), polarity (bit 2), clear slot (bit 3), grain LFO targets (bit 4). */
-  const uint32_t features=31u;
+  /* Phrase Tools (bit 0), exact replay (bit 1), polarity (bit 2), clear slot (bit 3), grain LFO targets (bit 4), separate delay/reverb LFO targets (bit 5), Echo Wow (bit 6), Room Hold + Shimmer 2 (bit 7). */
+  const uint32_t features=255u;
   memcpy(raw,&features,sizeof features);len=sizeof features;
  }
 #if defined(FELUCCA_UAC) && FELUCCA_UAC

@@ -1,0 +1,13 @@
+Firmware build inputs: 665ad0c686aa893a4d0cb1538eda83f2c94e1b7b. Source/Web snapshot: 2d7bd9db54ef588d973a76b8f43f7852e53106c6.
+app/ and base/ are byte-identical between these commits. Only Web and tests differ.
+All original licences/notices are retained in the selected source archive.
+Python3.11+, Pillow, C/C++ compiler and Node are required; WASI SDK34.0 for Web.
+Host: MD_APP_VERSION=2.5 python3 tools/build_local.py host --sanitize
+Web: WASI_SDK=/absolute/path/to/wasi-sdk-34.0 MD_APP_VERSION=2.5 python3 tools/build_local.py web
+Package: python3 tools/package_web.py app/build/browser/Mutable-Dreams-2.5-Test-WebStudio.html --public-links
+Device: follow BUILDING.md for Jieli/AC79/runner prerequisites, then:
+ python3 -B base/tools/build.py app --release 2.5.0-dev
+Actual environment used JIELI_TOOLCHAIN, JIELI_RUNNER, BLINK_OVERLAYS, AC79_SDK and FM1B_JOBS=2.
+Normal app/fm1.toml enables MD_CPU2_FX_DEVICE. Do not enable MD_PROFILE,
+MD_MIX_MELLOW, MD_PIPE_PROFILE or MD_MELLOW_SOURCE_PIPELINE, or change pool/reserve.
+A rebuild requires its own qualification; byte-identical rebuild is not promised.

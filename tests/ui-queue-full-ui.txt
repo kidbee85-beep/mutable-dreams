@@ -1,0 +1,163 @@
+# UX audit: with the command queue full (64) a knob turn is dropped, counted and not announced; the next turn after the queue drained works; the fine-tempo gesture still consumes SEL.
+# Host simulator on the real app; not a device test.
+wait 3400
+pages_reset
+page 9
+wait 100
+journey 15 0 100
+wait 100
+expect tempo 100
+expect queue_drops 0
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+spin K4 1
+expect queue_drops 1
+wait 100
+expect tempo 100
+spin K4 1
+wait 40
+expect tempo 101
+press SEL
+wait 30
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+journey 15 0 100
+spin K4 1
+expect queue_drops 2
+wait 100
+release SEL
+wait 100
+expect selected_muted 0
+expect keep_setting 0
+expect help -1
+expect tempo 100
+press SEL
+spin K4 1
+wait 40
+expect tempo 101
+release SEL
+wait 100
+expect selected_muted 0

@@ -1,6 +1,12 @@
 /* Private FM-1 worker integration; no flash logging or allocation. */
 #ifdef MD_MIX_DEVICE
 extern void md_mix_device_job(uint32_t);
+#ifdef MD_CPU2_FX
+extern void md_fx_device_job(uint32_t);
+extern int md_fx_device_selftest(void);
+/* Boot-only measurement; no audio-callback instrumentation. */
+static uint32_t mix2_fx_boot_cases,mix2_fx_boot_ticks;
+#endif
 extern int md_mix_device_selftest(void);
 extern void md_mix_device_recover(void);
 unsigned md_mix_min_frames=32;
@@ -25,6 +31,15 @@ int md_mix_worker_submit_device(void *job){
  if(!plat_cpu2_run(md_mix_device_job,(uint32_t)(uintptr_t)job)){mix2.refused++;return 0;}
  mix2.accepted++;return 1;
 }
+#ifdef MD_CPU2_FX
+/* CPU2 FX prototype: same one-outstanding-job protocol, separate entry (the FxJob is not a MixJob). */
+int md_fx_worker_submit_device(void *job){
+ if(!plat_cpu2_on()){mix2.refused++;return 0;}
+ mix2_job_bad=0;mix2_job_start=mix2_job_end=0;plat_cpu2_sync();
+ if(!plat_cpu2_run(md_fx_device_job,(uint32_t)(uintptr_t)job)){mix2.refused++;return 0;}
+ mix2.accepted++;return 1;
+}
+#endif
 int md_mix_worker_wait_device(void){
  const uint32_t start=mix2_ticks(),elapsed=start-mix2_cb_start,limit=5000u*24u;
  const uint32_t left=elapsed<limit?limit-elapsed:0u,cap=256u*24u,span=left<cap?left:cap;
@@ -42,7 +57,14 @@ static void mix2_zero(int32_t *pcm,unsigned n){
 }
 static void mix2_init(void){
  memset(&mix2,0,sizeof mix2);mix2_cb_start=mix2_ticks();
- if(plat_cpu2_set(1)==0){int rc=md_mix_device_selftest();mix2.parity=rc>0?(uint32_t)rc:0;if(rc<=0){mix2.parity_failed++;mix2_retire();}}
+#ifdef MD_CPU2_FX
+ mix2_fx_boot_cases=mix2_fx_boot_ticks=0;
+#endif
+ if(plat_cpu2_set(1)==0){int rc=md_mix_device_selftest();mix2.parity=rc>0?(uint32_t)rc:0;if(rc<=0){mix2.parity_failed++;mix2_retire();}
+#ifdef MD_CPU2_FX
+  else{uint32_t start=mix2_ticks();int fx=md_fx_device_selftest();mix2_fx_boot_ticks=mix2_ticks()-start;mix2_fx_boot_cases=fx>0?(uint32_t)fx:0;if(fx<=0){mix2.parity_failed++;mix2.parity=0;mix2_retire();}}   /* FX job: CPU0 against CPU2, identical start state; a failure retires the worker like the mix test */
+#endif
+ }
  mix2_abort=mix2_recover=0;mix2_inject=0;
 }
 static unsigned mix2_read(uint32_t *w){

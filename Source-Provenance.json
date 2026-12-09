@@ -1,0 +1,13 @@
+{
+  "kind": "PUBLIC_TEST_SOURCE_SNAPSHOT",
+  "build": "7D583A5F",
+  "firmware_sha256": "4c5eb2fd3212a2d1f1fbf4b947df9cd32a07cd7bf685c1ea410ef3a152f1ea2e",
+  "private_firmware_input_commit": "665ad0c686aa893a4d0cb1538eda83f2c94e1b7b",
+  "private_source_web_commit": "2d7bd9db54ef588d973a76b8f43f7852e53106c6",
+  "app_base_identical_to_firmware_inputs": true,
+  "source_manifest": "SOURCE-TEST-2.5.json",
+  "public_parent": "9523f2e00b2e21665f6d005e3d74221d76849d4a",
+  "private_history_exported": false,
+  "device_data_exported": false,
+  "public_main_unchanged": true
+}

@@ -6,19 +6,19 @@
 #ifdef PLAT_HOST
 #include <stdlib.h>
 #endif
-enum { LIVE,SOUND,RHYTHM,GRAIN,MIX,SYSTEM,ENVELOPE,GROOVE,TAPE,HARMONY,FILTER,APPEARANCE,MIXER,BASSLINE,SPACE,MODULATION,PHRASE,MIDI,BANKS,SEQUENCE,STEP_DETAIL,PROGRESSION,CLOUD,KIT,KIT_PAD,KIT_SEND,KIT_SEQ,SEQ_FLOW,LFO_ROUTE,LFO_ROUTE2,BT_PAGE,JOURNEY,JOURNEY_TIME,JOURNEY_KEEP,MIDI_LEARN,MIDI_MAP,LIVING_LINKS,LINK_MOTION,BIOME_DRIFT,DRIFT_SCENES,SEQ_GRID,SEQ_TOOLS,SEQ_RULES,USB_AUDIO,ITINERA,VOICE_DETAIL,DREAM_PAGE_COUNT };
+enum { LIVE,SOUND,RHYTHM,GRAIN,MIX,SYSTEM,ENVELOPE,GROOVE,TAPE,HARMONY,FILTER,APPEARANCE,MIXER,BASSLINE,SPACE,MODULATION,PHRASE,MIDI,BANKS,SEQUENCE,STEP_DETAIL,PROGRESSION,CLOUD,KIT,KIT_PAD,KIT_SEND,KIT_SEQ,SEQ_FLOW,LFO_ROUTE,LFO_ROUTE2,BT_PAGE,JOURNEY,JOURNEY_TIME,JOURNEY_KEEP,MIDI_LEARN,MIDI_MAP,LIVING_LINKS,LINK_MOTION,BIOME_DRIFT,DRIFT_SCENES,SEQ_GRID,SEQ_TOOLS,SEQ_RULES,USB_AUDIO,ITINERA,VOICE_DETAIL,ECHO_PAGE,DREAM_SPACE,DREAM_PAGE_COUNT };
 static int journey_edit,learn_slot,link_slot;
 /* 2.2 development: EDIT, SEQ, FX and GLO return to the page last used under that button
  * (1-based page, 0 none; not saved), and the page line shows its place, e.g. 3/11. */
 static uint8_t page_memory[16];
 static int page_button(int page);   /* lights.c: the button a page belongs to */
 static const uint8_t page_order[]={1,10,6,4,12, 24,25,12, 2,7,13,16,19,20,27,40,41,42,31,32,33,
- 3,8,14,15,28,29,22,36,37,38,39, 9,21,5,11,17,43,34,35,30,18,23,44};
-static const uint8_t page_group[]={5,3,13,11,12};
+ 3,8,14,47,46,15,28,29,22,36,37,38,39, 9,21,5,11,17,43,34,35,30,18,23,44};
+static const uint8_t page_group[]={5,3,13,13,12};
 /* 2.2 development: hold EDIT, SEQ, FX or GLO and turn SELECT to move through that button's pages.
  * The release then neither steps nor opens help. Without a held button SELECT still chooses the track. */
 static int page_wheel=-1;   /* the held menu button while it turns pages, else -1 */
-static const uint8_t page_first[]={0,8,21,32};
+static const uint8_t page_first[]={0,8,21,34};
 /* 2.2 development: HOME cycles Atlas, Large Tracks, Biomes, Live List and the large Biome view. */
 enum { LIVE_ATLAS, LIVE_TRACKS, LIVE_BROWSER, LIVE_LIST, LIVE_STAGE, LIVE_VIEW_COUNT };
 static struct { int page,track,help,dirty,octave; uint32_t btn,keys,down[NB],held,frame_at,frame_wait; char msg[32]; uint32_t msg_start; uint8_t live_view; } dream_ui;
@@ -49,23 +49,25 @@ static md_live_preferences live_prefs;
 static uint8_t home_extra;static uint8_t look_set,finish_night,finish_width,finish_match_off,finish_air,finish_chorus,finish_tempo,finish_vintage;
 static uint8_t sleep_index,sleep_fired;static uint32_t sleep_until,sleep_fired_at;static float sleep_gain=1.f;
 static const uint8_t sleep_minutes[6]={0,15,30,60,90,120};
-static void finish_store(void){live_prefs.reserved[0]=(uint8_t)((live_prefs.reserved[0]&~0x78u)|((unsigned)finish_tempo<<3)|((unsigned)finish_vintage<<5));live_prefs.reserved[1]=(uint8_t)(finish_night|(finish_width<<2)|(finish_match_off<<4)|(finish_air<<5)|(finish_chorus<<7));}
+static void finish_store(void){live_prefs.reserved[0]=(uint8_t)((live_prefs.reserved[0]&~0xf8u)|(((unsigned)finish_tempo&3u)<<3)|(((unsigned)finish_tempo>>2)<<7)|((unsigned)finish_vintage<<5));live_prefs.reserved[1]=(uint8_t)(finish_night|(finish_width<<2)|(finish_match_off<<4)|(finish_air<<5)|(finish_chorus<<7));}
 /* 2.4: the layout of the settings in the live-preferences trailer, in one place (2.3 does not validate these bytes):
- *   reserved[0]: bit 0 KEEP SETTING, bits 1-2 BIOME CHANGE (2.2), bits 3-4 TEMPO RANGE, bits 5-6 VINTAGE, bit 7 free
+ *   reserved[0]: bit 0 KEEP SETTING, bits 1-2 BIOME CHANGE (2.2), bits 3-4 + bit 7 TEMPO RANGE (2.5: 3 bits, 0..5; 2.4 reads bits 3-4 only), bits 5-6 VINTAGE
  *   reserved[1]: bits 0-1 NIGHT, bits 2-3 WIDTH, bit 4 LEVEL MATCH off, bits 5-6 AIR, bit 7 CHORUS
  * finish_store writes them, finish_load reads them; a value out of its range falls back to 0. */
 static void finish_load(void){
  const unsigned a=live_prefs.reserved[0],b=live_prefs.reserved[1];
  finish_night=b&3u;if(finish_night>2)finish_night=0;
  finish_width=(b>>2)&3u;finish_match_off=(b>>4)&1u;finish_air=(b>>5)&3u;finish_chorus=(b>>7)&1u;
- finish_tempo=(a>>3)&3u;finish_vintage=(a>>5)&3u;if(finish_vintage>2)finish_vintage=0;
+ finish_tempo=((a>>3)&3u)|(((a>>7)&1u)<<2);if(finish_tempo>5)finish_tempo=0;finish_vintage=(a>>5)&3u;if(finish_vintage>2)finish_vintage=0;
 }
+/* one click of the tempo knob = one BPM of the sound you hear up to /8 (the saved tempo moves by 1<<range); below that 8 saved BPM (0.5 BPM at /16, 0.25 at /32) */
+static int tempo_knob_step(void){return finish_tempo<=3?(1<<finish_tempo):8;}
 static void finish_apply(void){uint32_t f=plat_lock();md_set_width(finish_width);md_set_air(finish_air);md_set_chorus(finish_chorus);md_set_tempo_shift(finish_tempo);md_set_vintage(finish_vintage);md_set_level_match(!finish_match_off);plat_unlock(f);}
 _Static_assert(sizeof(md_saved_preferences_22)==396,"Stable 2.2 Live List trailer");
 _Static_assert(MD_TONE_PRESETS<=TONE_STAR_BYTES*8,"Every tone has a star bit");
 /* These preference bits sit above all Biome IDs. Older builds ignore them. */
-enum { LOCAL_MONITOR_BIT=510, DISPLAY_POLARITY_BIT=511 };
-_Static_assert(MD_BIOMES<=LOCAL_MONITOR_BIT,"Preference bits must not overlap Biome IDs");
+enum { SHIMMER2_BIT=508, LOCAL_MONITOR_BIT=510, DISPLAY_POLARITY_BIT=511 };
+_Static_assert(MD_BIOMES<=SHIMMER2_BIT,"Preference bits must not overlap Biome IDs");
 static volatile uint8_t local_muted;
 int app_local_monitor_muted(void){return local_muted;}
 static void set_local_monitor(int mute){
@@ -99,7 +101,11 @@ static int dream_prefs_decode(md_preferences *out,const void *data,unsigned n){
  if(n==sizeof p)for(int i=0;i<16;i++)if(!md_mapping_valid(&p.mapping[i]))return 0;
  p.revision=2;*out=p;return 1;
 }
-static void dream_sync_mappings(void){uint32_t f=plat_lock();for(int i=0;i<16;i++)dream_prefs.mapping[i]=*md_mapping(i);plat_unlock(f);}
+/* Above the factory favorite range, like monitor/polarity. The 2.4 reader
+ * preserves these bits; its reserved bytes stay zero. Hold is never stored. */
+static int saved_shimmer2(void){unsigned v=(performance_prefs.favorites[SHIMMER2_BIT/8]>>(SHIMMER2_BIT%8))&3u;return v<=2?(int)v:0;}
+static void dream_sync_mappings(void){uint32_t f=plat_lock();for(int i=0;i<16;i++)dream_prefs.mapping[i]=*md_mapping(i);unsigned v=(unsigned)md_shimmer2();plat_unlock(f);
+ uint8_t *b=&performance_prefs.favorites[SHIMMER2_BIT/8];*b=(uint8_t)((*b&~(3u<<(SHIMMER2_BIT%8)))|(v<<(SHIMMER2_BIT%8)));}
 static int dream_save_preferences(void){
  md_saved_preferences_22 saved={{dream_prefs,performance_prefs},live_prefs};
  unsigned used=performance_prefs.touch,listed=0;
@@ -162,7 +168,8 @@ static const uint16_t dream_palettes[11][4]={
  {RGB(247,203,118),RGB(199,234,155),RGB(237,176,178),RGB(166,216,218)},// hearth / amber
  {RGB(179,229,149),RGB(113,226,202),RGB(194,180,239),RGB(242,218,153)} // luminous moss
 };
-static const uint8_t dream_page_palette[DREAM_PAGE_COUNT]={0,1,4,2,0,5,1,4,2,3,1,0,0,4,2,3,4,5,5,4,4,3,2,6,6,2,4,4,3,3,2,7,3,10,8,5,10,7,3,8,4,3,4,2,10,1};
+static const uint8_t dream_page_palette[]={0,1,4,2,0,5,1,4,2,3,1,0,0,4,2,3,4,5,5,4,4,3,2,6,6,2,4,4,3,3,2,7,3,10,8,5,10,7,3,8,4,3,4,2,10,1,2,2/* 47 DREAM_SPACE: the FX colour, like SPACE and ECHO_PAGE */};
+_Static_assert(sizeof dream_page_palette==DREAM_PAGE_COUNT,"Every page has exactly one palette entry");
 static const uint16_t *md_palette(void){
  unsigned palette=dream_ui.page==LIVE?(md_world_dna()>>9)%11u:dream_page_palette[dream_ui.page];
  return dream_palettes[palette];
@@ -187,8 +194,8 @@ static void app_version_init(void){
  memcpy(system_title,"MUTABLE DREAMS ",15);memcpy(system_title+15,app_version,sizeof app_version);
  memcpy(live_title,"LIVE ATLAS / ",13);memcpy(live_title+13,app_version,i);live_title[13+i]=0;
 }
-static const char *dream_pages[]={live_title,"SOUND","RHYTHM","GRANULAR BUS","MIX / NOTES","QUALITY / SYSTEM","ENVELOPE / BLOOM","GROOVE / REPEATS","TAPE / MOTION","HARMONY / GLOBAL","VELVET FILTER","LOOK / STARTUP","GLOBAL MIXER","BASS / MOTIFS","SHARED SPACE","MARBLES / TIDES / WARPS","PHRASE / NOTES","MIDI / PERFORMANCE","USER BANKS","SEQUENCE / 32 STEPS","STEP / EXPRESSION","CHORD JOURNEY","CLOUD / AIR","LO-FI / RACK MODE","KIT / PAD COLOUR","KIT / SENDS","KIT / 32 STEPS","SEQUENCE / FLOW","TIDAL / LFO A","TIDAL / LFO B","WIRELESS MIDI","JOURNEY / ARRANGE","JOURNEY / TIMING","JOURNEY / ANCHORS","MIDI / LEARN","MIDI / MAPPING","LIVING / LINKS","LINK / MOTION","BIOME / DRIFT","DRIFT / SCENES","SEQUENCER / GRID","SEQUENCER / TOOLS","SEQUENCER / FILL","USB AUDIO","ITINERA / BIOME RADIO","VOICE / DETAIL"};
-static const char *dream_headings[]={"MUTABLE DREAMS","VOICE SHAPING","RHYTHM","GRANULAR CLOUD","NOTES & SEND","PERFORMANCE","BLOOM & DECAY","GROOVE","TAPE MOTION","HARMONY","VELVET FILTER","LIVING DISPLAY","MIXER","BASS & MOTIFS","SHARED SPACE","MODULATION","PHRASE","MIDI CONTROL","USER LIBRARY","YOUR SEQUENCE","STEP EXPRESSION","CHORD JOURNEY","AIR & TEXTURE","LO-FI RACK","PAD COLOUR","KIT SENDS","KIT SEQUENCE","MELODIC FLOW","TIDAL MOTION A","TIDAL MOTION B","WIRELESS MIDI","YOUR JOURNEY","TIME TO UNFOLD","KEEP A THREAD","YOUR CONTROLLERS","MAPPING DETAILS","LET TRACKS RESPOND","SHAPE THE CONNECTION","BETWEEN TWO WORLDS","CAPTURE THE ENDPOINTS","SIX TRACKS","PHRASE TOOLS","STEP RULES","DAW MONITORING","ITINERA","VOICE DETAIL"};
+static const char *dream_pages[]={live_title,"SOUND","RHYTHM","GRANULAR BUS","MIX / NOTES","QUALITY / SYSTEM","ENVELOPE / BLOOM","GROOVE / REPEATS","TAPE / MOTION","HARMONY / GLOBAL","VELVET FILTER","LOOK / STARTUP","GLOBAL MIXER","BASS / MOTIFS","SHARED SPACE","MARBLES / TIDES / WARPS","PHRASE / NOTES","MIDI / PERFORMANCE","USER BANKS","SEQUENCE / 32 STEPS","STEP / EXPRESSION","CHORD JOURNEY","CLOUD / AIR","LO-FI / RACK MODE","KIT / PAD COLOUR","KIT / SENDS","KIT / 32 STEPS","SEQUENCE / FLOW","TIDAL / LFO A","TIDAL / LFO B","WIRELESS MIDI","JOURNEY / ARRANGE","JOURNEY / TIMING","JOURNEY / ANCHORS","MIDI / LEARN","MIDI / MAPPING","LIVING / LINKS","LINK / MOTION","BIOME / DRIFT","DRIFT / SCENES","SEQUENCER / GRID","SEQUENCER / TOOLS","SEQUENCER / FILL","USB AUDIO","ITINERA / BIOME RADIO","VOICE / DETAIL","ECHO / MOTION","DREAM / SPACE"};
+static const char *dream_headings[]={"MUTABLE DREAMS","VOICE SHAPING","RHYTHM","GRANULAR CLOUD","NOTES & SEND","PERFORMANCE","BLOOM & DECAY","GROOVE","TAPE MOTION","HARMONY","VELVET FILTER","LIVING DISPLAY","MIXER","BASS & MOTIFS","SHARED SPACE","MODULATION","PHRASE","MIDI CONTROL","USER LIBRARY","YOUR SEQUENCE","STEP EXPRESSION","CHORD JOURNEY","AIR & TEXTURE","LO-FI RACK","PAD COLOUR","KIT SENDS","KIT SEQUENCE","MELODIC FLOW","TIDAL MOTION A","TIDAL MOTION B","WIRELESS MIDI","YOUR JOURNEY","TIME TO UNFOLD","KEEP A THREAD","YOUR CONTROLLERS","MAPPING DETAILS","LET TRACKS RESPOND","SHAPE THE CONNECTION","BETWEEN TWO WORLDS","CAPTURE THE ENDPOINTS","SIX TRACKS","PHRASE TOOLS","STEP RULES","DAW MONITORING","ITINERA","VOICE DETAIL","TAPE ECHO","HOLD THE ROOM"};
 static const char *help_title[NB]={"GRANULAR BUS","MUTE A TRACK","RETURN","FREEZE","CHOOSE A VOICE","SYSTEM","HOME / LIVE VIEWS","SAVE","LOCK THE SEED","GENERATE RHYTHMS","PLAY / STOP","MUTATE","LOWER OCTAVE","HIGHER OCTAVE"};
 static const char *help_lines[NB][5]={
  {"ONE SHARED BUS / ALL TRACKS","K1 Mix / K2 Grain length","K3 Position / K4 Feedback","Track sends: MIXER, K2","FX again: Tape / Space / Air"},
@@ -211,11 +218,12 @@ static const char *reader_help_title;
 static int md_context_help(void){
  int p=dream_ui.page,b=dream_ui.help;
  return (p==MIXER&&b==B_EDIT)||((p==BASSLINE||p==PHRASE)&&b==B_SEQ)||
-        ((p==SPACE||p==MODULATION||(p==LFO_ROUTE||p==LFO_ROUTE2))&&b==B_FX)||
+        ((p==DREAM_SPACE&&(b==B_FX||b==B_SEL)))||
+        ((p==SPACE||p==ECHO_PAGE||p==MODULATION||(p==LFO_ROUTE||p==LFO_ROUTE2))&&b==B_FX)||
         ((p==MIDI||p==BANKS||p==USB_AUDIO)&&b==B_GLO)||(p==BANKS&&b==B_SAVE)||((p==SEQUENCE||p==STEP_DETAIL||p==SEQ_FLOW)&&(b==B_SEQ||b==B_REC))||(p==PROGRESSION&&b==B_GLO)||(p==CLOUD&&b==B_FX)||((p>=JOURNEY&&p<=JOURNEY_KEEP)&&b==B_SEQ)||((p==MIDI_LEARN||p==MIDI_MAP)&&(b==B_GLO||b==B_REC))||((p>=LIVING_LINKS&&p<=DRIFT_SCENES)&&(b==B_FX||b==B_REC))||
         ((p==SEQ_GRID||p==SEQ_TOOLS||p==SEQ_RULES)&&(b==B_SEQ||b==B_SEL||b==B_REC||b==B_ENV));
 }
-static int dream_cmd(int c,int t,int v){if(c==MD_MIDI_ROUTE)v=clamp(v,0,16);if(c==MD_MIDI_MACRO)v=clamp(v,0,1);uint32_t f=plat_lock();int r=md_command(c,t,v);plat_unlock(f);if(!r&&md_journey_active())app_say("STOP JOURNEY TO EDIT","");if(r&&c==MD_MIDI_ROUTE&&t>=0&&t<6)dream_prefs.midi_route[t]=v;if(r&&c==MD_MIDI_MACRO)dream_prefs.midi_macro=v;return r;}
+static int dream_cmd(int c,int t,int v){if(c==MD_MIDI_ROUTE)v=clamp(v,0,16);if(c==MD_MIDI_MACRO)v=clamp(v,0,1);uint32_t f=plat_lock();int r=md_command(c,t,v);const int journey_blocked=!r&&md_command_valid(c)&&!md_command_allowed(c)&&md_journey_active();plat_unlock(f);if(journey_blocked)app_say("STOP JOURNEY TO EDIT","");   /* a refusal for another reason (full queue of an allowed command, Dream, invalid) says nothing */if(r&&c==MD_MIDI_ROUTE&&t>=0&&t<6)dream_prefs.midi_route[t]=v;if(r&&c==MD_MIDI_MACRO)dream_prefs.midi_macro=v;return r;}
 static int dream_install(const void *,unsigned);
 static int dream_install_edit(const void *,unsigned);
 static int dream_install_user(const void *,unsigned,int);
@@ -223,7 +231,11 @@ static void midi_out_drain(void);static void list_note_user_load(int slot);stati
 #include "banks.c"
 static char *md_num(int v,char *s) {char b[12];int i=0;if(v<0){*s++='-';v=-v;}do{b[i++]='0'+v%10;v/=10;}while(v);while(i)*s++=b[--i];*s=0;return s;}
 /* 2.4: a tempo in tenths as text: 120, 7.5, 3.8 (whole numbers without the point) */
-static void tempo_text(int tenths,char *out){md_num(tenths/10,out);if(tenths%10){unsigned n=0;while(out[n])n++;out[n++]='.';out[n++]=(char)('0'+tenths%10);out[n]=0;}}
+/* 2.5: a tempo given in hundredths of a BPM: whole numbers and tenths from 10 BPM up, two decimals below ("0.94", "1.88", "3.75", "7.5"); a trailing zero is dropped */
+static void tempo_text(int h,char *out){
+ if(h>=1000){const int t=(h+5)/10;md_num(t/10,out);if(t%10){unsigned n=0;while(out[n])n++;out[n++]='.';out[n++]=(char)('0'+t%10);out[n]=0;}return;}
+ md_num(h/100,out);{unsigned n=0;while(out[n])n++;const int f=h%100;if(f){out[n++]='.';out[n++]=(char)('0'+f/10);if(f%10)out[n++]=(char)('0'+f%10);}out[n]=0;}
+}
 #include "reader.c"   /* 2.2.1: screen reader (GitHub #10) */
 #define plat_enc(role) reader_enc(role)
 static void md_note_label(int note,char *s){
@@ -311,6 +323,8 @@ static void md_field_update(void){
  case ENVELOPE:d=t->level;s=t->decay;l=t->attack;m=t->breathe;break;
  case FILTER:d=t->cutoff;s=t->cutoff;l=t->resonance;m=t->breathe;break;
  case SPACE:d=p->fx_level;s=p->reverb_time;l=p->delay_fb;m=(p->delay_ms-40)*1000/310;break;
+ case DREAM_SPACE:d=p->fx_level;s=p->reverb_time;l=md_shimmer2()*500;m=md_room_hold()?80:p->macro[1];break;
+ case ECHO_PAGE:d=p->motion.echo_wow*10;s=p->fx_level;l=p->delay_fb;m=(p->delay_ms-40)*1000/310;break;
  case LFO_ROUTE2:d=p->motion.depth2[dream_ui.track];s=d;l=p->motion.wave2[dream_ui.track]*250;m=1000-p->motion.rate2[dream_ui.track];break;
  case LFO_ROUTE:case MODULATION:d=(e->marbles+e->tides+e->warps)/3;s=e->tides;l=e->warps;m=1000-e->tides_rate;break;
  case BASSLINE:case PHRASE:{int notes=0;for(int i=0;i<16;i++)notes+=e->notes[i]>=0;d=e->bass_mode?notes*1000/16:0;s=e->glide;l=t->accent;m=e->marbles;break;}
@@ -418,14 +432,39 @@ static void md_leaf_slider(int x,int y,int width,int value,int lo,int hi,uint16_
  int bend=fill*(width-fill)*3/(width*width/4+1);
  md_circle(x+fill,y+bend,3,c,1);cv_pset(x+fill,y+bend,MD_INK);
 }
+/* Stable slider geometry. The small slider used to start right of the CURRENT number (clamped to 45..78 px), so it moved and changed length once a number needed four digits (999 -> 1000, 9999 -> 10000) and at -99 -> -100; up to three digits the start already sat on the 45 px floor, so 9 -> 10 and 99 -> 100 never moved it.
+ * Now it starts right of the WIDEST number the field can show: the widest digit of the font, repeated for the digits of the larger limit, plus a minus sign for a field that can be negative.
+ * Computed once per (lo, hi) and cached; a few bytes of RAM, no per-frame font work and no frame buffer. */
+static int value_span_start(int lo,int hi){
+ static struct{int lo,hi,start;}cache[16];static unsigned used,next;static char widest_digit;
+ for(unsigned i=0;i<used;i++)if(cache[i].lo==lo&&cache[i].hi==hi)return cache[i].start;
+ if(!widest_digit){int best=0;for(char d='0';d<='9';d++){char t[2]={d,0};const int w=text_w(&FONT_B,t);if(w>best){best=w;widest_digit=d;}}}
+ const int m=(lo<0?-lo:lo)>(hi<0?-hi:hi)?(lo<0?-lo:lo):(hi<0?-hi:hi);
+ char worst[12];unsigned n=0;if(lo<0)worst[n++]='-';int digits=1;for(int v=m;v>=10;v/=10)digits++;
+ while(digits--&&n<sizeof worst-1)worst[n++]=widest_digit;worst[n]=0;
+ int start=text_w(&FONT_B,worst)+12;if(start<45)start=45;if(start>78)start=78;
+ const unsigned at=used<16?used++:(next++&15u);cache[at].lo=lo;cache[at].hi=hi;cache[at].start=start;
+ return start;
+}
+/* Card pixels occupy their glass leaf, glyphs/shadow and slider. The reader
+ * still receives every card on every tile, including tiles with no card pixels. */
+static int md_card_tile_visible(int y){
+ /* md_text anchors long/footer labels at row224; preserve that general case. */
+ if(y>=222)return 1;
+ int h=FONT_B.h;if((int)FONT_H.h>h)h=FONT_H.h;if((int)FONT_XS.h>h)h=FONT_XS.h;
+ h+=17;if(h<32)h=32;
+ const int row=y+cv_oy;return row<(int)cv_h&&row+h>0;
+}
 static void md_value_span(int x,int y,const char *label,int value,int lo,int hi,uint16_t c) {
- char s[12];c=md_control_ink(x,y,c);md_glass_leaf(x,y,c);md_text(x+6,y+2,label,MD_DIM);md_num(value,s);reader_card(label,s);
+ char s[12];md_num(value,s);reader_card(label,s);if(!md_card_tile_visible(y))return;
+ c=md_control_ink(x,y,c);md_glass_leaf(x,y,c);md_text(x+6,y+2,label,MD_DIM);
  cv_text(x+7,y+17,&FONT_B,s,MD_BG);cv_text(x+6,y+16,&FONT_B,s,MD_INK);
- int start=text_w(&FONT_B,s)+12;if(start<45)start=45;if(start>78)start=78;
+ int start=value_span_start(lo,hi),own=text_w(&FONT_B,s)+12;   /* a value outside its range (never meant) still never overlaps the slider */
+ if(own>start)start=own>78?78:own;
  md_leaf_slider(x+start,y+24,100-start,value,lo,hi,c);
 }
 static void md_value(int x,int y,const char *label,int value,uint16_t c){md_value_span(x,y,label,value,0,100,c);}
-static void md_named(int x,int y,const char *label,const char *value,uint16_t c){reader_card(label,value);c=md_control_ink(x,y,c);md_glass_leaf(x,y,c);md_text(x+6,y+2,label,MD_DIM);const felucca_font_t *font=text_w(&FONT_B,value)>96?&FONT_XS:&FONT_B;cv_text(x+7,y+17,font,value,MD_BG);cv_text(x+6,y+16,font,value,md_tint(c,MD_INK,6));}
+static void md_named(int x,int y,const char *label,const char *value,uint16_t c){reader_card(label,value);if(!md_card_tile_visible(y))return;c=md_control_ink(x,y,c);md_glass_leaf(x,y,c);md_text(x+6,y+2,label,MD_DIM);const felucca_font_t *font=text_w(&FONT_B,value)>96?&FONT_XS:&FONT_B;cv_text(x+7,y+17,font,value,MD_BG);cv_text(x+6,y+16,font,value,md_tint(c,MD_INK,6));}
 // A compact cached one-shot A/D contour. MIDI gate hold/release is separate.
 static uint8_t env_plot[180];static int env_attack=-1,env_decay=-1;
 static void md_envelope_plot(const md_track *t,uint16_t col){
@@ -467,7 +506,7 @@ static int md_landscape(int page){
  if(page==KIT_SEQ)return 2;
  if(page==KIT_SEND)return 0;
  if(page==KIT||page==KIT_PAD)return 4;
- if(page==GRAIN||page==TAPE||page==SPACE||page==CLOUD)return 0;
+ if(page==GRAIN||page==TAPE||page==SPACE||page==ECHO_PAGE||page==DREAM_SPACE||page==CLOUD)return 0;
  if(page==HARMONY||page==PROGRESSION||page==MODULATION||page==LFO_ROUTE||page==LFO_ROUTE2||page==MIDI)return 1;
  if(page==RHYTHM||page==GROOVE||page==BASSLINE||page==PHRASE||page==SEQUENCE||page==STEP_DETAIL||page==SEQ_FLOW||page==SEQ_GRID||page==SEQ_TOOLS||page==SEQ_RULES)return 2;
  return 3;
@@ -616,7 +655,7 @@ static void md_draw_all(void) {
  }
  if(!intro_active&&-cv_oy+(int)cv_h>39&&-cv_oy<224){
   int page=dream_ui.page,home=page==LIVE;
-  if((home&&dream_ui.help<0)||page==GRAIN||page==MIXER||page==SPACE||
+  if((home&&dream_ui.help<0)||page==GRAIN||page==MIXER||page==SPACE||page==ECHO_PAGE||page==DREAM_SPACE||
      page==SEQ_GRID||page==SEQ_TOOLS||page==SEQ_RULES){
    unsigned dna=home?md_world_dna():0;
    md_atlas_currents(home,home?dna%5:md_landscape(page),field_time/52+(home?dna&63:page*9));
@@ -651,7 +690,7 @@ static void md_draw_all(void) {
  {int at=0,start=0;const int kit=dream_ui.page==KIT_PAD||dream_ui.page==KIT_SEND||
   (dream_ui.page==MIXER&&md_state()->kit.enabled&&dream_ui.track==3);
   for(unsigned g=0;g<sizeof page_group;g++){if(!(kit^(g==1)))for(int k=0;k<page_group[g];k++)if(page_order[start+k]==dream_ui.page){at=k+1;char *e=md_num(at,s);*e++='/';md_num(page_group[g],e);break;}start+=page_group[g];if(at)break;}
-  if(at){const int x=179-text_w(&FONT_T,s);if(10+text_w(&FONT_XS,dream_pages[dream_ui.page])+6<x)cv_text(x,27,&FONT_T,s,page_wheel>=0?col:MD_DIM);}}tempo_text(md_tempo_tenths(),s);{int tw=(int)text_w(&FONT_XS,s);md_text(tw>=22?207-tw:186,25,s,MD_INK);}md_text(211,25,"BPM",MD_DIM);
+  if(at){const int x=179-text_w(&FONT_T,s);if(10+text_w(&FONT_XS,dream_pages[dream_ui.page])+6<x)cv_text(x,27,&FONT_T,s,page_wheel>=0?col:MD_DIM);}}tempo_text(md_tempo_hundredths(),s);{int tw=(int)text_w(&FONT_XS,s);md_text(tw>=22?207-tw:186,25,s,MD_INK);}md_text(211,25,"BPM",MD_DIM);
  if(-cv_oy+(int)cv_h<=39)return;
  if(intro_active&&(uint32_t)(plat_ms()-intro_start)<3200&&dream_ui.help<0){
   unsigned ms=plat_ms()-intro_start;
@@ -705,10 +744,10 @@ static void md_draw_all(void) {
   static const char *elementhelp[]={"PRESET: sound / ALGO: engine","K1 strike colour / K2 geometry","K3 Mallet / Plectrum / Particles","ENVELOPE: resonator decay","K4 level / EDIT: filter"};
   static const char *mixhelp[]={"K1: send to granular bus","K2: track base note","K3: pan left / right","K4: clock division, 1 to 8","PRESET: sound / SEL: mute"};
   static const char *lookhelp[]={"K1: screen + light movement","K2: startup sound on / off","K3: replay startup animation","K4: button LEDs off / dim / flow","SEL: invert / Stop + SAVE: keep"};
-  static const char *nighthelp[]={"K1: Sleep off / 15-120 min","K2: Night screen + LEDs","K3: Stereo width","K4: Level Match on / off","REC: AIR / Sleep is not saved"};
-  static const char *airhelp[]={"K1: Air, off to bright","K2: Chorus on / off","K3: Tempo range /1 /2 /4 /8","K4: Vintage pitch drift","REC: Look / SAVE: keep choices"};
-  static const char *systemhelp[]={"K1: tempo / K2: ECO or FULL","K3: duck release / K4: reset peak","PEAK: audio time / 5804 us","FREE: time left in audio block","REC: panic + clear tape"};
-  static const char *harmonyhelp[]={"K1 root / K2 scale (voices follow)","K3 transpose / K4 tempo","SEL: keep setting on Biome change","REC: change now / bar / by track","Stop + SAVE: keep both choices"};
+  static const char *nighthelp[]={"K1: Sleep off / 15-120 min","K2: Night screen + LEDs","K3: Stereo width","K4: Level Match +6 dB / original","REC: AIR / Sleep is not saved"};
+  static const char *airhelp[]={"K1: Air + shimmer, off to bright","K2: Chorus on / off","K3: Tempo range /1 to /32","K4: Vintage pitch drift","REC: Look / SAVE: keep choices"};
+  static const char *systemhelp[]={"K1 tempo (SEL: fine) / K2 ECO/FULL","K3: duck release / K4: reset peak","PEAK: audio time / 5804 us","FREE: time left in audio block","REC: panic + clear tape"};
+  static const char *harmonyhelp[]={"K1 root / K2 scale (voices follow)","K3 transpose / K4 tempo (SEL: fine)","SEL: keep setting on Biome change","REC: change now / bar / by track","Stop + SAVE: keep both choices"};
   static const char *filterhelp[]={"K1: cutoff, 60 to 18000 Hz","K2: resonance at the cutoff","K3: OFF / LP12 / LP24 / LPG","K4: slow filter movement","LPG darkens with the decay"};
   static const char *envhelp[]={"K1: attack up to 8 seconds","K2: decay up to 16 seconds","Melodic voices can hold MIDI","K3: level / K4: grain send","Percussion: engine-shaped tail"};
   static const char *groovehelp[]={"K1: global swing (0-60)","K2: 1-4 repeats per hit","K3: accent / K4: clock division","Repeats divide one step.","SEQ: return to hits / length"};
@@ -723,6 +762,14 @@ static void md_draw_all(void) {
   if(dream_ui.help==B_EDIT&&dream_ui.page==ENVELOPE)lines=envhelp;
   if(dream_ui.help==B_SEQ&&dream_ui.page==GROOVE)lines=groovehelp;
   if(dream_ui.help==B_FX&&dream_ui.page==TAPE)lines=tapehelp;
+  if((dream_ui.help==B_FX||dream_ui.help==B_SEL)&&dream_ui.page==DREAM_SPACE){
+   static const char *holdhelp[]={"K1: Room Hold / SEL: release","Hold eases in / out; not a freeze","Temporary tail; level dependent","K2: 2nd shimmer; needs LOOK AIR","K3 tail / K4 return; SAVE: type"};
+   lines=holdhelp;
+  }
+  if(dream_ui.help==B_FX&&dream_ui.page==ECHO_PAGE){
+   static const char *echohelp[]={"K1: echo wow, OFF = as before","Slow tape wobble on the echo","K2 echo time / K3 feedback","K4: effect return (all tracks)","Saved with the Biome (2.5)"};
+   lines=echohelp;
+  }
   if(dream_ui.help==B_GLO&&dream_ui.page==BT_PAGE)lines=bthelp;
   if(dream_ui.help==B_GLO&&dream_ui.page==USB_AUDIO){
    static const char *audiohelp[]={"K1: local sound on / mute","MUTE: speaker + headphones","USB 8-ch keeps recording","MASTER sets the USB level","Stop + SAVE to keep this setting"};
@@ -748,6 +795,7 @@ static void md_draw_all(void) {
   if((dream_ui.page>=KIT&&dream_ui.page<=KIT_SEQ))lines=dream_ui.page==KIT?kithelp:dream_ui.page==KIT_PAD?padhelp:dream_ui.page==KIT_SEND?sendhelp:seqhelp;
   static const char *flowhelp[]={"K1: pattern direction","K2: offset; notes stay stored","K3: gentle velocity variation","K4: new phrase / ENV: undo","REC records into the sounding step."};
   static const char *tidalhelp[]={"Two slow LFOs for this synth track","K1 target / K2 curve / K3 depth","K4 cycle: 0.5 to 20 seconds","FX targets need base sends.","Soft Swell never boosts the peak."};
+  static const char *spacelfohelp[]={"Delay / Reverb: this track only","K1 target / K2 curve / K3 depth","K4 cycle: 0.5 to 20 seconds","Set base sends on MIXER first.","FX SENDS moves both together."};
   static const char *grainlfohelp[]={"Grain Size / Position: shared bus","K1 target / K2 curve / K3 depth","K4 cycle: 0.5 to 20 seconds","Only new grains take the movement.","Active voices add their LFO depth."};
   static const char *journeyhelp[]={"K1 Off / Once / Loop; PLAY starts","K2 section / K3 Biome / K4 length","THIS BIOME uses your saved sounds.","SEQ: Timing, then Anchors","Stop + SAVE: keep Journey"};
   static const char *journeytimehelp[]={"K1 section / K2 bars (1-64)","K3 repeats / K4 pitch +/-24","One bar = 16 sixteenth notes.","All sections use your home tempo.","Stop Journey before editing."};
@@ -760,7 +808,7 @@ static void md_draw_all(void) {
   if(dream_ui.page==SEQ_TOOLS)lines=toolhelp;
   static const char *rulehelp[]={"K1 track / K2 step / K4 note","K3 picks the step rule","Always / first / alternate / fill","SEL queues or cancels next bar","Fill steps only play in that bar"};
   if(dream_ui.page==SEQ_RULES)lines=rulehelp;
-  if((dream_ui.page==LFO_ROUTE||dream_ui.page==LFO_ROUTE2)){const int target=dream_ui.page==LFO_ROUTE?p->motion.target[dream_ui.track]:p->motion.target2[dream_ui.track];lines=target>=MD_LFO_TARGET_GRAIN_SIZE?grainlfohelp:tidalhelp;}
+  if((dream_ui.page==LFO_ROUTE||dream_ui.page==LFO_ROUTE2)){const int target=dream_ui.page==LFO_ROUTE?p->motion.target[dream_ui.track]:p->motion.target2[dream_ui.track];lines=target>=MD_LFO_TARGET_DELAY_SEND?spacelfohelp:target>=MD_LFO_TARGET_GRAIN_SIZE?grainlfohelp:tidalhelp;}
   static const char *learnhelp[]={"K1 slot / K2 target / K3 track","K4 right: learn the next safe CC","Cross saved value to pick up.","REC clears this slot; hold for help.","Stop + SAVE stores all 16 mappings."};
   static const char *maphelp[]={"K1 port: USB / BLE / TRS / Any","K2 channel: 0 means Any","K3: CC; reserved CCs skipped","K4 On / Off; REC clears this slot","Stop + SAVE remembers mappings."};
   static const char *linkhelp[]={"K1 link / K2 source track","K3 destination / K4 target","Next FX: signal / depth / release","Depth 0: unchanged sound.","REC varies seed; ENV undoes it."};
@@ -957,6 +1005,18 @@ static void md_draw_all(void) {
   }else if(dream_ui.page==SPACE){
    draw_space_field(p);
    md_value_span(8,158,"K1 ECHO ms",p->delay_ms,40,350,col);md_value(124,158,"K2 FEEDBACK",p->delay_fb/10,col);md_value(8,194,"K3 ROOM TAIL",p->reverb_time/10,col);md_value(124,194,"K4 RETURN",p->fx_level/10,col);
+  }else if(dream_ui.page==DREAM_SPACE){
+   /* The shared background supplies the animation; no overlaid echo diagram. */
+   md_text(12,66,md_room_hold()?"HOLDING / SEL TO RELEASE":"LET A ROOM BECOME A CLOUD",MD_INK);
+   md_text(12,94,finish_air?"SHIMMER FOLLOWS THE GLOBAL AIR":"SHIMMER NEEDS LOOK > AIR",MD_DIM);
+   md_text(12,122,"TEMPORARY HOLD / SAVE KEEPS TYPE",MD_DIM);
+   md_named(8,158,"K1 ROOM HOLD",md_room_hold()?"HOLD":"RELEASED",col);
+   md_named(124,158,"K2 SHIMMER 2",md_shimmer2()==1?"FIFTH UP":md_shimmer2()==2?"OCT DOWN":"OFF",col);
+   md_value(8,194,"K3 ROOM TAIL",p->reverb_time/10,col);md_value(124,194,"K4 RETURN",p->fx_level/10,col);
+  }else if(dream_ui.page==ECHO_PAGE){   /* 2.5 ECHO-MOTION */
+   draw_space_field(p);
+   {const unsigned w=p->motion.echo_wow;md_named(8,158,"K1 ECHO WOW",w==0?"OFF":w<=30?"SOFT":w<=65?"TAPE":"WORN",col);}
+   md_value_span(124,158,"K2 ECHO ms",p->delay_ms,40,350,col);md_value(8,194,"K3 FEEDBACK",p->delay_fb/10,col);md_value(124,194,"K4 RETURN",p->fx_level/10,col);
   }else if(dream_ui.page==MODULATION){
    md_text(15,65,"MEMORY / TIDES / RING BLEND",MD_INK);md_text(15,94,md_lfo_target_name(p->motion.target[dream_ui.track]),col);md_text(15,121,"FX AGAIN: TIDAL TARGET / CURVE",MD_DIM);
    md_value(8,158,"K1 MARBLES",e->marbles/10,col);md_value(124,158,"K2 TIDES",e->tides/10,col);md_value(8,194,"K3 CYCLE",e->tides_rate/10,col);md_value(124,194,"K4 WARPS",e->warps/10,col);
@@ -1009,7 +1069,7 @@ static void md_draw_all(void) {
   md_text(10,166,"K1 TEMPO   K2 ECO / FULL",MD_INK);md_text(10,188,"REC: PANIC / CLEAR TAPE",col);
   md_text(10,211,"K3: DUCK RELEASE / K4: RESET",MD_DIM);
   /* 2.2.1: the screen reader hears what K1-K4 change here */
-  tempo_text(md_tempo_tenths(),s);reader_card("K1 TEMPO",s);reader_card("K2 QUALITY",md_quality_active()?"FULL":"ECO");
+  tempo_text(md_tempo_hundredths(),s);reader_card("K1 TEMPO",s);reader_card("K2 QUALITY",md_quality_active()?"FULL":"ECO");
   md_num(p->duck_release/10,s);reader_card("K3 DUCK RELEASE",s);md_num(measured,s);reader_card("K4 RESET PEAK US",s);
  } else if(dream_ui.page==APPEARANCE) {
   const int inverted=dream_inverted();
@@ -1033,13 +1093,13 @@ static void md_draw_all(void) {
   if(look_set==2){
    /* 2.4: the third set (REC twice): AIR */
    cv_rect(10,51,220,64,MD_EDGE);cv_rect(12,53,216,60,MD_CARD);
-   md_text(18,57,"AIR / CHORUS",MD_INK);
-   md_text(18,73,"A LITTLE SPARKLE ABOVE 7 KHZ",MD_DIM);
-   md_text(18,88,"CHORUS: SLOW AND WIDE ABOVE BASS",MD_DIM);
-   md_text(18,103,"LOUDNESS STAYS WHERE IT WAS",MD_DIM);
-   md_text(12,125,finish_air?"AIR ON: A SHIMMER ON TOP":"AIR OFF: THE SOUND AS IT WAS",col);
+   md_text(18,57,"AIR / SHIMMER",MD_INK);
+   md_text(18,73,"+12 SHIMMER INTO THE ROOM",MD_DIM);
+   md_text(18,88,"AIR: SOFT BREATH ABOVE 7 KHZ",MD_DIM);
+   md_text(18,103,"CHORUS: SLOW AND WIDE",MD_DIM);
+   md_text(12,125,finish_air?"AIR: BREATH + ROOM SHIMMER":"AIR OFF: NO BREATH, NO SHIMMER",col);
    md_text(12,141,"REC: LOOK / STARTUP",MD_DIM);
-   md_named(8,158,"K1 AIR",finish_air==0?"OFF":finish_air==1?"SOFT":finish_air==2?"OPEN":"BRIGHT",col);md_named(124,158,"K2 CHORUS",finish_chorus?"ON":"OFF",col);{const unsigned ts=finish_tempo;md_named(124,194,"K4 VINTAGE",finish_vintage==0?"OFF":finish_vintage==1?"SOFT":"LOOSE",col);md_named(8,194,"K3 TEMPO RANGE",ts==0?"30 TO 220":ts==1?"15 TO 110":ts==2?"7.5 TO 55":"3.8 TO 27",col);}
+   md_named(8,158,"K1 AIR",finish_air==0?"OFF":finish_air==1?"SOFT":finish_air==2?"OPEN":"BRIGHT",col);md_named(124,158,"K2 CHORUS",finish_chorus?"ON":"OFF",col);{const unsigned ts=finish_tempo;md_named(124,194,"K4 VINTAGE",finish_vintage==0?"OFF":finish_vintage==1?"SOFT":"LOOSE",col);md_named(8,194,"K3 TEMPO RANGE",ts==0?"30 TO 220":ts==1?"15 TO 110":ts==2?"7.5 TO 55":ts==3?"3.8 TO 27":ts==4?"1.9 TO 14":"0.94 TO 6.9",col);}
   }else if(look_set){
    /* 2.4: the second set (REC): the night, the sleep timer, the sides, the levels */
    cv_rect(10,51,220,64,MD_EDGE);cv_rect(12,53,216,60,MD_CARD);
@@ -1047,7 +1107,7 @@ static void md_draw_all(void) {
    md_text(18,73,"SLEEP: FADES 30 S, THEN STOPS",MD_DIM);
    md_text(18,88,"NIGHT: DIMS THE SCREEN",MD_DIM);
    md_text(18,103,"WIDTH: SIDES WIDER, MONO SAME",MD_DIM);
-   md_text(12,125,finish_match_off?"LEVEL MATCH OFF: THE 2.3 LEVELS":"LEVEL MATCH ON: QUIET BIOMES LIFTED",col);
+   md_text(12,125,finish_match_off?"LEVEL MATCH OFF: ORIGINAL GAIN":"LEVEL MATCH ON: MATCHED +6 DB",col);
    md_text(12,141,"REC: AIR",MD_DIM);
    char sl[12];
    if(sleep_until){int32_t left=(int32_t)(sleep_until-plat_ms());unsigned mins=left>0?(unsigned)(left+59999)/60000u:0;md_num((int)mins,sl);unsigned n=0;while(sl[n])n++;sl[n++]=' ';sl[n++]='M';sl[n++]='I';sl[n++]='N';sl[n]=0;}
@@ -1067,7 +1127,7 @@ static void md_draw_all(void) {
   md_text(12,124,md_keep_setting()?"SEL: KEEP SETTING ON":"SEL: KEEP SETTING OFF",md_keep_setting()?col:MD_DIM);   /* 2.2: on a Biome change */
   {static const char *change[]={"REC: CHANGE NOW","REC: CHANGE NEXT BAR","REC: CHANGE TRACK BY TRACK"};md_text(12,140,change[md_biome_change()],md_biome_change()?col:MD_DIM);}
   md_named(8,158,"K1 ROOT",notes[p->root],col);md_named(124,158,"K2 SCALE",md_scale_name(p->scale),col);
-  md_value_span(8,194,"K3 TRANSPOSE",p->transpose,-24,24,col);if(finish_tempo){char tt[12];tempo_text((p->tempo*10+((1<<finish_tempo)>>1))>>finish_tempo,tt);md_named(124,194,"K4 TEMPO",tt,col);}else md_value_span(124,194,"K4 TEMPO",p->tempo,30,220,col);
+  md_value_span(8,194,"K3 TRANSPOSE",p->transpose,-24,24,col);if(finish_tempo){char tt[12];tempo_text((p->tempo*100+((1<<finish_tempo)>>1))>>finish_tempo,tt);md_named(124,194,"K4 TEMPO",tt,col);}else md_value_span(124,194,"K4 TEMPO",p->tempo,30,220,col);
  } else {
   if(dream_ui.page!=GRAIN&&dream_ui.page!=TAPE){
   md_num(dream_ui.track+1,s);md_text(10,47,"TRACK",MD_DIM);cv_text(48,42,&FONT_M,s,col);
@@ -1191,7 +1251,7 @@ midi_link=plat_midi_out_link();usb_awake=plat_usb_awake();overloads=cpu_peak=qua
  md_set_keep_setting(live_prefs.reserved[0]&1u);
  md_set_biome_change((live_prefs.reserved[0]>>1)&3u);
  finish_load();
- look_set=0;sleep_index=0;sleep_until=0;sleep_fired=0;sleep_gain=1.f;finish_apply();
+ look_set=0;sleep_index=0;sleep_until=0;sleep_fired=0;sleep_gain=1.f;finish_apply();md_set_shimmer2(saved_shimmer2());
  set_local_monitor((performance_prefs.favorites[LOCAL_MONITOR_BIT/8]>>(LOCAL_MONITOR_BIT%8))&1);
  md_set_velocity_touch(performance_prefs.touch);
  for(int i=0;i<6;i++)md_set_midi_route(i,dream_prefs.midi_route[i]);md_set_midi_macro_enabled(dream_prefs.midi_macro);for(int i=0;i<16;i++)md_set_mapping(i,&dream_prefs.mapping[i]);
@@ -1266,7 +1326,8 @@ void app_render(int32_t *lr,uint32_t n,uint32_t master) {
  md_prof_end();
 #endif
 }
-void app_panic(void) {dream_cmd(MD_PANIC,0,0);}
+static void md_stored_invalidate(void); /* diagnostics.c: a lent buffer is about to be overwritten (K1), also on OTA/restart: harmless */
+void app_panic(void) {dream_cmd(MD_PANIC,0,0);md_stored_invalidate();}
 void app_redraw(void) {display_repaint=1;dream_ui.dirty=1;}
 int app_ble_save_later(void) {return md_playing();}
 /* From the audio interrupt (main_fm1.c), right after the render it belongs to: ECO for this render owner and
@@ -1330,7 +1391,7 @@ static void md_tap(int b) {
   if(dream_ui.page==SEQ_TOOLS){dream_ui.page=SEQ_RULES;break;}
   if(dream_ui.page==SEQ_RULES){dream_ui.page=JOURNEY;break;}
   if(dream_ui.page>=JOURNEY&&dream_ui.page<=JOURNEY_KEEP){dream_ui.page=dream_ui.page==JOURNEY?JOURNEY_TIME:dream_ui.page==JOURNEY_TIME?JOURNEY_KEEP:RHYTHM;break;}if(p->kit.enabled&&dream_ui.track==3){dream_ui.page=KIT_SEQ;break;}dream_ui.page=dream_ui.page==RHYTHM?GROOVE:dream_ui.page==GROOVE?BASSLINE:dream_ui.page==BASSLINE?PHRASE:dream_ui.page==PHRASE?SEQUENCE:dream_ui.page==SEQUENCE?STEP_DETAIL:dream_ui.page==STEP_DETAIL?SEQ_FLOW:RHYTHM;break;
- case B_FX:if(page_recall(b))break;dream_ui.page=dream_ui.page==GRAIN?TAPE:dream_ui.page==TAPE?SPACE:dream_ui.page==SPACE?MODULATION:dream_ui.page==MODULATION?LFO_ROUTE:dream_ui.page==LFO_ROUTE?LFO_ROUTE2:dream_ui.page==LFO_ROUTE2?CLOUD:dream_ui.page==CLOUD?LIVING_LINKS:dream_ui.page==LIVING_LINKS?LINK_MOTION:dream_ui.page==LINK_MOTION?BIOME_DRIFT:dream_ui.page==BIOME_DRIFT?DRIFT_SCENES:GRAIN;break;
+ case B_FX:if(page_recall(b))break;dream_ui.page=dream_ui.page==GRAIN?TAPE:dream_ui.page==TAPE?SPACE:dream_ui.page==SPACE?DREAM_SPACE:dream_ui.page==DREAM_SPACE?ECHO_PAGE:dream_ui.page==ECHO_PAGE?MODULATION:dream_ui.page==MODULATION?LFO_ROUTE:dream_ui.page==LFO_ROUTE?LFO_ROUTE2:dream_ui.page==LFO_ROUTE2?CLOUD:dream_ui.page==CLOUD?LIVING_LINKS:dream_ui.page==LIVING_LINKS?LINK_MOTION:dream_ui.page==LINK_MOTION?BIOME_DRIFT:dream_ui.page==BIOME_DRIFT?DRIFT_SCENES:GRAIN;break;
  case B_GLO:
   if(dream_ui.page==LIVE&&dream_ui.live_view!=LIVE_ATLAS){
    bank_kind=0;bank_slot=clamp(bank_slot,0,15);bank_armed=-1;dream_ui.page=BANKS;break;
@@ -1345,6 +1406,7 @@ static void md_tap(int b) {
    else bank_armed=-1;
    break;
   }
+  if(dream_ui.page==DREAM_SPACE){if(dream_cmd(MD_ROOM_HOLD,0,0))app_say("ROOM HOLD RELEASED","");break;}   /* said only when the command was accepted (a full queue drops it) */
   if(dream_ui.page==ITINERA)break;
   if(dream_ui.page==APPEARANCE){toggle_display_polarity();break;}
   if(dream_ui.page==HARMONY){   /* 2.2: KEEP SETTING (saved with SAVE) */
@@ -1452,7 +1514,10 @@ void app_input_only(void) {
   if(!was_radio)radio_knob_at=0;
   if(!was_radio||old_chapter!=radio_view.chapter||old_biome!=radio_view.biome){radio_activity=now;dream_ui.dirty=1;}
   dream_ui.btn=btn;dream_ui.keys=keys;dream_ui.held&=btn;
-  for(b=0;b<7;b++)if((d=plat_enc(b))&&b>=EN_K1&&dream_ui.help<0)radio_nudge(b-EN_K1,d);   /* 2.2: K1-K4 shape the dream */
+  for(b=0;b<7;b++)if((d=plat_enc(b))){
+   if((btn>>B_SEL)&1u)dream_ui.held|=1u<<B_SEL;   /* a SEL held while an encoder turns is a modifier: its release must not KEEP the Biome and end the Dream */
+   if(b>=EN_K1&&dream_ui.help<0)radio_nudge(b-EN_K1,d);   /* 2.2: K1-K4 shape the dream */
+  }
   if(released&&dream_ui.help>=0){dream_ui.help=-1;dream_ui.dirty=1;}
   else{
    if(released&(1u<<B_PLAY))dream_cmd(MD_PLAY,0,0);
@@ -1500,7 +1565,7 @@ void app_input_only(void) {
    uint32_t lock=plat_lock();md_set_midi_out(tr,ch);plat_unlock(lock);dream_ui.dirty=1;}
   else if(dream_ui.page==SEQ_GRID||dream_ui.page==SEQ_TOOLS||dream_ui.page==SEQ_RULES)
    sequence_panel_set(dream_ui.page,1,sequence_panel_value(dream_ui.page,dream_ui.track,1)+d);
-  else if(dream_ui.page>=MIDI_LEARN&&dream_ui.page!=VOICE_DETAIL){if(dream_ui.page<=MIDI_MAP)learn_slot=clamp(learn_slot+d,0,15);else if(dream_ui.page<=LINK_MOTION)link_slot=clamp(link_slot+d,0,3);}
+  else if(dream_ui.page>=MIDI_LEARN&&dream_ui.page!=VOICE_DETAIL&&dream_ui.page!=ECHO_PAGE&&dream_ui.page!=DREAM_SPACE){if(dream_ui.page<=MIDI_MAP)learn_slot=clamp(learn_slot+d,0,15);else if(dream_ui.page<=LINK_MOTION)link_slot=clamp(link_slot+d,0,3);}
   else if(dream_ui.page>=JOURNEY&&dream_ui.page<=JOURNEY_KEEP){int id=p->journey.section[journey_edit].biome;id=id==65535?-1:id;dream_cmd(MD_JOURNEY_BIOME,journey_edit,clamp(id+d,-1,MD_V21_BIOMES-1));}
   else if((dream_ui.page>=KIT&&dream_ui.page<=KIT_SEQ)||(p->kit.enabled&&dream_ui.track==3&&dream_ui.page!=LIVE&&dream_ui.page!=BANKS)){dream_cmd(MD_KIT_PAD,3,clamp(p->kit.pad+d,0,7));}
   else if(dream_ui.page==BANKS){for(int j=0;j<=bank_char;j++)if(!bank_name[j])bank_name[j]=' ';bank_name[bank_char]=clamp(bank_name[bank_char]+d,32,126);bank_name[23]=0;bank_armed=-1;}else if(dream_ui.page==SOUND||dream_ui.page==VOICE_DETAIL||dream_ui.page==FILTER||dream_ui.page==ENVELOPE||dream_ui.page==MIX||dream_ui.page==MIXER||dream_ui.page==BASSLINE||dream_ui.page==MODULATION||dream_ui.page==LFO_ROUTE||dream_ui.page==LFO_ROUTE2||dream_ui.page==SEQ_FLOW||(dream_ui.page==PHRASE||dream_ui.page==SEQUENCE||dream_ui.page==STEP_DETAIL)){
@@ -1510,6 +1575,10 @@ void app_input_only(void) {
  }
  for(b=0;b<4;b++)if((d=plat_enc(EN_K1+b))&&dream_ui.help<0) {
   dream_dismiss_intro();const md_track *t=&p->track[dream_ui.track];int c=0,v=0,tr=dream_ui.track;
+  /* FINE TEMPO: SEL held while the TEMPO knob (HARMONY K4, SYSTEM K1) turns moves the saved tempo by one BPM per click instead of the range's normal step (8 saved BPM at /8 and slower).
+   * The knob turn consumes the held SEL exactly like a SEL + octave chord: releasing it neither mutes, nor keeps the setting (HARMONY), nor opens help; a SEL press that never meets the knob is unchanged. */
+  const int fine=((btn>>B_SEL)&1u)&&((dream_ui.page==HARMONY&&b==3)||(dream_ui.page==SYSTEM&&b==0));
+  if(fine){dream_ui.held|=1u<<B_SEL;bank_armed=-1;}
   if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_BROWSER){
    if(b==0)browse_change_filter(d);
    if(b==1)browse_move(d);
@@ -1588,7 +1657,7 @@ void app_input_only(void) {
   if(dream_ui.page==APPEARANCE&&look_set==2){
    if(b==0){finish_air=(uint8_t)clamp(finish_air+d,0,3);finish_apply();app_say(finish_air==0?"AIR OFF":finish_air==1?"AIR SOFT":finish_air==2?"AIR OPEN":"AIR BRIGHT","");finish_store();dream_ui.dirty=1;}
    else if(b==3){finish_vintage=(uint8_t)clamp((int)finish_vintage+d,0,2);finish_store();finish_apply();app_say(finish_vintage==0?"VINTAGE OFF":finish_vintage==1?"VINTAGE SOFT":"VINTAGE LOOSE","");dream_ui.dirty=1;}
-   else if(b==2){unsigned ts=finish_tempo;ts=(unsigned)clamp((int)ts+d,0,3);finish_tempo=(uint8_t)ts;finish_store();finish_apply();app_say(ts==0?"TEMPO 30 TO 220":ts==1?"TEMPO 15 TO 110":ts==2?"TEMPO 7.5 TO 55":"TEMPO 3.8 TO 27","");dream_ui.dirty=1;}
+   else if(b==2){unsigned ts=finish_tempo;ts=(unsigned)clamp((int)ts+d,0,5);finish_tempo=(uint8_t)ts;finish_store();finish_apply();app_say(ts==0?"TEMPO 30 TO 220":ts==1?"TEMPO 15 TO 110":ts==2?"TEMPO 7.5 TO 55":ts==3?"TEMPO 3.8 TO 27":ts==4?"TEMPO 1.9 TO 14":"TEMPO 0.94 TO 6.9","");dream_ui.dirty=1;}
    else if(b==1){finish_chorus=(uint8_t)clamp((int)finish_chorus+d,0,1);finish_apply();app_say(finish_chorus?"CHORUS ON":"CHORUS OFF","");finish_store();dream_ui.dirty=1;}
    continue;
   }
@@ -1615,6 +1684,8 @@ void app_input_only(void) {
    else if(dream_ui.page==MIXER){const int cs[]={MD_LEVEL,MD_SEND,MD_DELAY_SEND,MD_REVERB_SEND},vs[]={t->level,t->send,e->delay_send,e->reverb_send};c=cs[b];v=vs[b]+d*20;}
    else if(dream_ui.page==BASSLINE){const int cs[]={MD_BASS_MODE,MD_BASS_PATTERN,MD_GLIDE,MD_NOTE},vs[]={e->bass_mode,e->pattern,e->glide,t->note};c=cs[b];v=vs[b]+d*(b==2?20:1);}
    else if(dream_ui.page==SPACE){const int cs[]={MD_DELAY_TIME,MD_DELAY_FB,MD_REVERB_TIME,MD_FX_LEVEL},vs[]={p->delay_ms,p->delay_fb,p->reverb_time,p->fx_level};c=cs[b];v=vs[b]+d*(b==0?5:20);}
+   else if(dream_ui.page==DREAM_SPACE){const int cs[]={MD_ROOM_HOLD,MD_SHIMMER2,MD_REVERB_TIME,MD_FX_LEVEL},vs[]={md_room_hold(),md_shimmer2(),p->reverb_time,p->fx_level};c=cs[b];v=clamp(vs[b]+d*(b<2?1:20),0,b==0?1:b==1?2:b==2?850:1000);}
+   else if(dream_ui.page==ECHO_PAGE){const int cs[]={MD_ECHO_WOW,MD_DELAY_TIME,MD_DELAY_FB,MD_FX_LEVEL},vs[]={p->motion.echo_wow,p->delay_ms,p->delay_fb,p->fx_level};c=cs[b];v=vs[b]+d*(b==0?2:b==1?5:20);}
    else if(dream_ui.page==MODULATION){const int cs[]={MD_MARBLES,MD_TIDES,MD_TIDES_RATE,MD_WARPS},vs[]={e->marbles,e->tides,e->tides_rate,e->warps};c=cs[b];v=vs[b]+d*20;}
    else{const int cs[]={MD_BASS_STEP,MD_BASS_VALUE,MD_ACCENT,MD_PROB},vs[]={e->edit_step,e->notes[e->edit_step],t->accent,t->prob};c=cs[b];v=vs[b]+d*(b<2?1:20);}
   }
@@ -1626,8 +1697,8 @@ void app_input_only(void) {
   else if(dream_ui.page==ENVELOPE){const int cmds[]={MD_ATTACK,MD_DECAY,MD_LEVEL,MD_SEND};const int vals[]={t->attack,t->decay,t->level,t->send};c=cmds[b];v=vals[b]+d*20;}
   else if(dream_ui.page==GROOVE){const int cmds[]={MD_SWING,MD_RATCHET,MD_ACCENT,MD_SPEED};const int vals[]={p->swing,t->ratchet,t->accent,t->speed};c=cmds[b];v=vals[b]+d*((b==0||b==2)?20:1);}
   else if(dream_ui.page==TAPE){const int cmds[]={MD_GRAIN_PITCH,MD_REVERSE,MD_DUCK_SOURCE,MD_DUCK};const int vals[]={p->grain_pitch,p->reverse,p->duck_source,p->duck_amount};c=cmds[b];v=vals[b]+d*(b==3?20:1);}
-  else if(dream_ui.page==HARMONY){const int cmds[]={MD_ROOT,MD_SCALE,MD_TRANSPOSE,MD_TEMPO};const int vals[]={p->root,p->scale,p->transpose,p->tempo};c=cmds[b];v=vals[b]+(b==3?d*(1<<finish_tempo):d);}
-  else {if(b==3){cpu_peak=0;plat_audio_peak_reset();continue;}const int cmds[]={MD_TEMPO,MD_QUALITY,MD_DUCK_RELEASE};const int vals[]={p->tempo,p->quality,p->duck_release};c=cmds[b];v=vals[b]+(b==0?d*(1<<finish_tempo):d*(b==2?20:1));}
+  else if(dream_ui.page==HARMONY){const int cmds[]={MD_ROOT,MD_SCALE,MD_TRANSPOSE,MD_TEMPO};const int vals[]={p->root,p->scale,p->transpose,p->tempo};c=cmds[b];v=vals[b]+(b==3?d*(fine?1:tempo_knob_step()):d);}
+  else {if(b==3){cpu_peak=0;plat_audio_peak_reset();continue;}const int cmds[]={MD_TEMPO,MD_QUALITY,MD_DUCK_RELEASE};const int vals[]={p->tempo,p->quality,p->duck_release};c=cmds[b];v=vals[b]+(b==0?d*(fine?1:tempo_knob_step()):d*(b==2?20:1));}
   dream_cmd(c,tr,v);
  }
  for(b=0;b<27;b++){
@@ -1820,6 +1891,8 @@ int app_expect(const char *what,int *got) {
  if(!strncmp(what,"model",5)&&what[5]>='0'&&what[5]<='5'&&!what[6]){*got=md_state()->track[what[5]-'0'].model;return 1;}
  if(!strcmp(what,"root")){*got=md_state()->root;return 1;}
  if(!strcmp(what,"tempo")){*got=md_state()->tempo;return 1;}
+ if(!strcmp(what,"room_hold")){*got=md_room_hold();return 1;}
+ if(!strcmp(what,"shimmer2")){*got=md_shimmer2();return 1;}
  if(!strcmp(what,"track_level")){*got=md_state()->track[dream_ui.track].level;return 1;}
  if(!strcmp(what,"track_send")){*got=md_state()->track[dream_ui.track].send;return 1;}
  if(!strcmp(what,"track_room")){*got=md_state()->ext[dream_ui.track].reverb_send;return 1;}
@@ -1840,6 +1913,7 @@ int app_expect(const char *what,int *got) {
  if(!strcmp(what,"night")){*got=finish_night;return 1;}
  if(!strcmp(what,"vintage")){*got=finish_vintage;return 1;}
  if(!strcmp(what,"tempo_tenths")){*got=md_tempo_tenths();return 1;}
+ if(!strcmp(what,"tempo_hundredths")){*got=md_tempo_hundredths();return 1;}
  if(!strcmp(what,"tempo_now")){*got=md_tempo_now();return 1;}
  if(!strcmp(what,"tempo_range")){*got=finish_tempo;return 1;}
  if(!strcmp(what,"chorus")){*got=finish_chorus;return 1;}

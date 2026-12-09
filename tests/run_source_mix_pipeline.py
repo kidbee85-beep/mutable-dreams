@@ -6,7 +6,10 @@ import argparse, hashlib, json, os, re, subprocess, time, tomllib
 from pathlib import Path
 P=argparse.ArgumentParser(description=__doc__)
 P.add_argument('--reference',type=Path,required=True)
-P.add_argument('--objects',type=Path,required=True,help='Donor tree with app/build/san host vendor objects')
+P.add_argument('--objects',type=Path,required=True,help='Donor source tree for exact vendor comparison')
+P.add_argument('--objects-dir',type=Path,help='Managed directory containing sanitizer vendor objects')
+P.add_argument('--reference-commit',help='Use a clean explicit commit as the fresh baseline instead of the legacy 2.4 hash')
+P.add_argument('--mellow',action='store_true',help='Qualify the additional opt-in Mellow source job')
 P.add_argument('--output',type=Path,required=True)
 P.add_argument('--atlas-probe',type=Path)
 P.add_argument('--dream-probe',type=Path)
@@ -17,13 +20,20 @@ def tree_manifest(p):return {str(q.relative_to(p)):sha(q) for q in p.rglob('*') 
 conf=tomllib.loads((root/'app/fm1.toml').read_text())
 vendor=tree_manifest(root/'app/third_party')
 for t in [a.reference,a.objects]:assert tree_manifest(t/'app/third_party')==vendor,'Vendor source/header mismatch: '+str(t)
-objects=[a.objects/'app/build/san'/(s.replace('/','_').replace('.','_')+'.o') for s in conf['o2'] if s.startswith('third_party/')]
+object_dir=a.objects_dir or a.objects/'app/build/san'
+objects=[object_dir/(s.replace('/','_').replace('.','_')+'.o') for s in conf['o2'] if s.startswith('third_party/')]
 assert all(p.is_file() for p in objects)
 manifest={'reference':str(a.reference),'vendor_files':len(vendor),'vendor_sources_sha256':hashlib.sha256(json.dumps(vendor,sort_keys=True).encode()).hexdigest(),'objects':[{'path':str(p),'sha256':sha(p)} for p in objects]}
+reference_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=a.reference,text=True).strip()
+if a.reference_commit:
+ assert reference_commit==a.reference_commit
+ assert not subprocess.check_output(['git','status','--porcelain'],cwd=a.reference,text=True).strip(),'Reference must be frozen and clean'
+manifest.update(reference_commit=reference_commit,reference_dsp=tree_manifest(a.reference/'app/dsp'),candidate_dsp=tree_manifest(root/'app/dsp'))
 # Production defaults may enable both experiments. Keep old-reference/default-off
 # probes explicit, and qualify Union+Source together in every candidate build.
 base_cflags=[f for f in conf.get('o2_cflags',[]) if f.split('=',1)[0] not in ('-DMD_ENGINE_UNION','-DMD_SOURCE_MIX_PIPELINE','-DMD_ELEMENTS_BODY_UNION')]
 candidate_options=['-DMD_ENGINE_UNION','-DMD_SOURCE_MIX_PIPELINE','-DMD_ELEMENTS_BODY_UNION']
+if a.mellow:candidate_options+=['-DMD_MELLOW_SOURCE_PIPELINE']
 hint_options=['-DMD_SOURCE_READY_HOST_TEST'] # Host-only stale-positive scheduling hint; no ownership shortcut
 flags=['clang++','-O2','-ffp-contract=off','-DPLAT_HOST','-DTEST','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-std=c++11','-pthread','-DFM1B_UAC_CH=8',*base_cflags]
 flags += ['-I'+str(root/p) for p in ['app','base/host','base/device','base/include','base/lib','app/third_party','tests']]
@@ -32,7 +42,7 @@ if sdk.exists():flags+=['-isysroot',str(sdk)]
 backend=root/'tests/mix_pipeline_host_backend.h'
 commands=[]
 def build(name,probe,extra):
- target=out/name;cmd=[*flags,*extra,str(probe),*map(str,objects),'-o',str(target)]
+ target=out/(name+'.bin');cmd=[*flags,*extra,str(probe),*map(str,objects),'-o',str(target)]
  commands.append(cmd);r=subprocess.run(cmd,capture_output=True,text=True);(out/(name+'.build.log')).write_text(r.stdout+r.stderr);r.check_returncode();return target
 common=['-DMD_MIX_PIPELINE','-include',str(backend)]
 reference=build('reference',root/'tests/source_mix_probe.cpp',[*common,'-DMD_REFERENCE_SOURCE="'+str(a.reference/'app/dsp/dreams.cpp')+'"'])
@@ -43,6 +53,10 @@ device=build('device-source-on',root/'tests/source_mix_probe.cpp',['-include',st
 device_ready=build('device-source-ready-on',root/'tests/source_mix_probe.cpp',['-include',str(root/'tests/mix_pipeline_device_test_backend.h'),*candidate_options,*hint_options,'-DMD_MIX_DEVICE_TEST'])
 fault=build('partial-fault',root/'tests/source_mix_fault_probe.cpp',[*candidate_options,'-DMD_MIX_DEVICE_TEST'])
 fault_ready=build('partial-fault-ready',root/'tests/source_mix_fault_probe.cpp',[*candidate_options,*hint_options,'-DMD_MIX_DEVICE_TEST'])
+mellow_fault=[]
+if a.mellow:
+ for hint,opts in [('false',[]),('true',hint_options)]:
+  mellow_fault.append((hint,build('mellow-partial-fault-'+hint,root/'tests/source_mix_fault_probe.cpp',[*candidate_options,*opts,'-DMD_FAULT_MODEL_MELLOW','-DMD_MIX_DEVICE_TEST'])))
 contract=build('backend-contract',root/'tests/cpu2_backend_contract.cpp',[])
 ready_contract=build('source-ready-contract',root/'tests/source_ready_contract.cpp',[])
 results=[]
@@ -81,6 +95,7 @@ for hint,exe in [('false',device),('true',device_ready)]:
   r['source_counts']=dict(accepted=ac,completed=co,serial=se)
 run(fault,'accepted-partial-source-hint-false')
 run(fault_ready,'accepted-partial-source-hint-true')
+for hint,exe in mellow_fault:run(exe,'accepted-partial-mellow-hint-'+hint)
 for mode in ['thread','jitter','refuse','deferred','mixed']:
  run(contract,'backend-'+mode,mode)
 run(ready_contract,'source-ready-contract')
@@ -95,10 +110,13 @@ for name,p,src_digest,size,digest in longs:
 engine_text=(root/'tests/engine_union_probe.cpp').read_text()
 engine_ref=out/'engine-state-reference.cpp';engine_ref.write_text(engine_text.replace('#include "dsp/dreams.cpp"','#include "'+str(a.reference/'app/dsp/dreams.cpp')+'"'))
 engine_reference=build('engine-state-reference',engine_ref,common)
-r,_=run(engine_reference,'engine-state-reference');engine_expected=(676698624,'361f1ccd3aabdfb59ff4265f52b306d7f92a84fbd8629a5095ba20e2c74d7ba5');assert (r['bytes'],r['sha256'])==engine_expected,r
+r,_=run(engine_reference,'engine-state-reference')
+engine_expected=(r['bytes'],r['sha256']) if a.reference_commit else (676698624,'361f1ccd3aabdfb59ff4265f52b306d7f92a84fbd8629a5095ba20e2c74d7ba5')
+assert (r['bytes'],r['sha256'])==engine_expected,r
 for hint,opts in [('false',[]),('true',hint_options)]:
  exe=build('engine-state-hint-'+hint,root/'tests/engine_union_probe.cpp',[*common,*candidate_options,*opts])
  for mode in ['thread','jitter','refuse']:
   r,_=run(exe,'engine-state-hint-'+hint+'-'+mode,mode);assert (r['bytes'],r['sha256'])==engine_expected,r
+assert tree_manifest(a.reference/'app/dsp')==manifest['reference_dsp'] and tree_manifest(root/'app/dsp')==manifest['candidate_dsp'],'DSP source changed during qualification'
 report=dict(pass_=True,host_only=True,readiness_hints=[False,True],source_math_and_order_unchanged=True,no_target_build=True,no_new_pcm_buffers=True,measured_device_speedup=False,manifest=manifest,commands=commands,results=results)
 (out/'results.json').write_text(json.dumps(report,indent=2)+'\n');print('PASS source+mix host parity/fault matrix',flush=True)

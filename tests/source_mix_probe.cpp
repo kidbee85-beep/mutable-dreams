@@ -65,7 +65,11 @@ int main(){
   }
 #ifdef MD_SOURCE_MIX_PIPELINE
   uint32_t counts[3];md_source_mix_stats(counts);MD_CPU2_CHECK(counts[0]==counts[1]);accepted+=counts[0];completed+=counts[1];serial+=counts[2];
-  if(c==21||c==23){if(!mix_host.is("refuse"))MD_CPU2_CHECK(counts[0]>0);else MD_CPU2_CHECK(counts[0]==0&&counts[2]>0);}
+  if(c==21||c==23
+#ifdef MD_MELLOW_SOURCE_PIPELINE
+   ||c==20
+#endif
+  ){if(!mix_host.is("refuse"))MD_CPU2_CHECK(counts[0]>0);else MD_CPU2_CHECK(counts[0]==0&&counts[2]>0);}
 #endif
  }
 #ifdef MD_SOURCE_MIX_PIPELINE

@@ -1,0 +1,63 @@
+MUTABLE DREAMS 2.5 — SARMIENTO / FUNKELECTRIC TEST CHECKLIST
+Checklist for the normal 7D583A5F TEST candidate. Use the final package manifest and SHA256.
+This draft is not a release announcement. Public 2.4 remains available.
+
+REPORT HEADER
+Firmware build and hash; hardware/flash variant if known; previous firmware;
+browser/OS; connection; Biome name/ID or attached patch; seed; tempo/range;
+FULL/ECO; AIR, Width, Chorus, Vintage, Shimmer 2 and Hold; exact steps;
+expected/actual result; repeatability; recording when useful.
+
+[ ] Back up saved banks and the unsaved live Biome separately before updating.
+    Keep an untouched pre-update backup for the return to 2.4.
+[ ] Note start and backup-restore duration. The FX self-test alone adds about
+    1.2 seconds to each application initialisation.
+[ ] Install the exact candidate. Check a known User Biome, MIDI routes and global
+    settings. Stop + SAVE should keep Shimmer 2 type; Hold must never survive boot.
+[ ] Play familiar 2.4 Biomes, all eight Night Worlds, four Day Worlds and the six
+    Extra Worlds. Note silence, level jumps, harshness, too-similar ideas and
+    useful extremes. Treat the four room-motion variants as variants.
+[ ] Compare Level Match off/on at a controlled master level; listen for clicks,
+    pumping and clipping with dense scenes and long tails.
+[ ] Try 0.94 BPM, normal ranges, supported external clock, stop/restart and a long
+    Dream. Sparse slow patterns can intentionally leave long spaces between notes.
+[ ] Raise global AIR; compare original Shimmer with Shimmer 2 off/fifth up/octave
+    down. Change types during a tail, move AIR off/on, and listen for abruptness,
+    persistent tones, unexpected loudness or distracting pitch artefacts.
+[ ] With an audible room return, engage/release Hold and try SEL, Panic and a Biome
+    load. Expect a temporary, level-dependent tail; check a smooth return to K3's
+    normal decay. SEL releases Hold on DREAM / SPACE only. On other pages SEL
+    keeps its normal action, including track mute.
+[ ] Try Echo Wow off/low/high and gradual changes. Verify ECHO / MOTION controls,
+    saved recall, matching Web controls and long-hold help.
+[ ] Exercise the independent Delay Send and Room Send LFO targets, plus the existing
+    Grain targets. Check the four MIDI recipes and pickup without losing mappings.
+[ ] Recall User Biomes without changing MIDI input. Navigate both directions.
+    Hold each function button for help; releasing it must not trigger the tap.
+[ ] Search sounds, preview/cancel an import, inspect unsaved-change warnings, export
+    files, and use the new library. A pending load should label SEL accurately.
+    On older firmware, new unsupported commands must stay unavailable.
+[ ] Check USB stereo and dry tracks, notes/CC/sustain/pitch/clock, reconnect and
+    stopping without stuck notes on the MIDI connections you actually own.
+[ ] Record a longer playing session. Report interruptions, UI freezes or ECO
+    changes with exact settings. Listening complements the technical measurements.
+[ ] Use Visualizer-Handoff-EN.txt for the separate optional website experiment.
+    No integrated visualizer is included in this firmware test.
+
+Feedback template
+Build / hardware / browser:
+Biome / seed / parameters:
+Steps:
+Expected:
+Actual:
+Repeatable (how often):
+Audio / patch / screenshot:
+Favourite world or sound, and one thing to improve:
+
+INTERACTION FOLLOW-UP
+[ ] Hold SEL and turn TEMPO (HARMONY K4 / SYSTEM K1): at /32 one click is0.03125BPM. Release must not mute, toggle KEEP or open help. Plain tap/long help keep their actions.
+[ ] During a Dream, hold SEL, turn a knob, release: Dream continues. Plain SEL still keeps the Biome and ends the Dream.
+[ ] Check large-number sliders for stable geometry/readability. Try track switches, keyboard range controls and kit-dependent limits in WebStudio.
+[ ] Comment on existing short ENV+encoder Undo behaviour and SEL+ALGO page-switch/release behaviour; these are unchanged compatibility interactions.
+
+[ ] Journey: check This Biome and first272 factory sources. Load a newer world as home and use This Biome; separate newer factory references and references to other User Bank slots are not implemented.

@@ -1,6 +1,8 @@
 /* Public listener only. No DJ credentials or control of the broadcast. */
 (() => {
  'use strict';
+ // A private local export can point support links at the published site.
+ const supportBase=document.currentScript?.dataset.supportBase||document.querySelector('script[data-support-base]')?.dataset.supportBase;
  const STREAM='https://panel.radiocast.net/listen/music-for-streams-radio-192/radio.mp3';
  const NOW='https://panel.radiocast.net/api/nowplaying/music-for-streams-radio-192';
  const OWNER='mutable-dreams-audio-focus-v1', PREF='mutable-dreams-radio-v1';
@@ -14,6 +16,7 @@
  let channel;try{channel=new BroadcastChannel('mutable-dreams-audio-focus-v1');}catch{}
  const panel=document.createElement('aside');panel.className='md-radio';panel.setAttribute('aria-label','Mutable Dreams FM radio player');
  panel.innerHTML='<div class="md-radio-top"><span class="md-radio-sprout" aria-hidden="true">❧</span><div><a href="radio.html">Mutable Dreams FM</a><span class="md-radio-title">A garden of generative music</span></div><button class="md-radio-toggle" type="button" aria-label="Play Mutable Dreams FM">Listen</button><button class="md-radio-fold" type="button" aria-label="Minimise radio player" aria-expanded="true">−</button></div><div class="md-radio-bottom"><p class="md-radio-status" role="status">Connecting to the public radio…</p><label>Volume <input aria-label="Radio volume" type="range" min="0" max="100" value="'+Math.round(audio.volume*100)+'"></label></div>';
+ if(supportBase)panel.querySelector('a').href=new URL('radio.html',supportBase).href;
  document.body.append(panel); document.body.classList.add('has-md-radio');
  const status=panel.querySelector('.md-radio-status'),toggle=panel.querySelector('.md-radio-toggle');
  const save=()=>write(PREF,{volume:audio.volume,paused:prefs.paused});

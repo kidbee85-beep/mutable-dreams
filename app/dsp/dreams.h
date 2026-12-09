@@ -4,14 +4,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { MD_TRACKS=6, MD_MODELS=24, MD_RATE=44100, MD_QUANTUM=64, MD_V13_BIOMES=109, MD_V15_BIOMES=169, MD_WARM_FIRST_BIOME=213, MD_WARM_FIRST_TONE=452, MD_RULE_FIRST_BIOME=233, MD_MALLET_FIRST_BIOME=245, MD_ENSEMBLE_FIRST_BIOME=248, MD_VOWEL_FIRST_BIOME=257, MD_SOFT_FIRST_BIOME=261, MD_LAYERS_FIRST_BIOME=269, MD_V21_BIOMES=272, MD_DARK_FIRST_BIOME=272, MD_BLOOM_FIRST_BIOME=276, MD_VOICES_FIRST_BIOME=280, MD_BIOMES=300, MD_PATCH_VERSION=12, MD_FELT_FIRST_TONE=516, MD_V21_TONES=632, MD_DARK_FIRST_TONE=632, MD_BLOOM_FIRST_TONE=640, MD_VOICES_FIRST_TONE=652, MD_TONE_PRESETS=664, MD_BLANK_BIOME=64, MD_STEPS=32 };
+enum { MD_TRACKS=6, MD_MODELS=24, MD_RATE=44100, MD_QUANTUM=64, MD_V13_BIOMES=109, MD_V15_BIOMES=169, MD_WARM_FIRST_BIOME=213, MD_WARM_FIRST_TONE=452, MD_RULE_FIRST_BIOME=233, MD_MALLET_FIRST_BIOME=245, MD_ENSEMBLE_FIRST_BIOME=248, MD_VOWEL_FIRST_BIOME=257, MD_SOFT_FIRST_BIOME=261, MD_LAYERS_FIRST_BIOME=269, MD_V21_BIOMES=272, MD_V24_BIOMES=300, MD_DARK_FIRST_BIOME=272, MD_BLOOM_FIRST_BIOME=276, MD_VOICES_FIRST_BIOME=280, MD_BIOMES=312, MD_PATCH_VERSION=12, MD_FELT_FIRST_TONE=516, MD_V21_TONES=632, MD_DARK_FIRST_TONE=632, MD_BLOOM_FIRST_TONE=640, MD_VOICES_FIRST_TONE=652, MD_TONE_PRESETS=664, MD_BLANK_BIOME=64, MD_STEPS=32 };
 enum { MD_KICK, MD_SNARE, MD_HAT, MD_FM, MD_VA, MD_RINGS, MD_HARMONIC, MD_CHOIR, MD_BASS, MD_ELEMENTS, MD_MELLOW, MD_SATIN, MD_VELVET_KEYS, MD_SPECTRAL, MD_BREATH, MD_CEDAR, MD_REED, MD_SKIN, MD_BOWED, MD_AERO, MD_FELT, MD_SILK, MD_COPPER, MD_VOWEL };
 enum { MD_MODEL, MD_TONE, MD_HARM, MD_DECAY, MD_LEVEL, MD_SEND, MD_HITS,
  MD_LENGTH, MD_ROTATE, MD_PROB, MD_NOTE, MD_PAN, MD_MUTE, MD_SPEED,
  MD_MACRO, MD_TEMPO, MD_PLAY, MD_LOCK, MD_MUTATE, MD_RETURN, MD_SCENE,
  MD_FREEZE, MD_GRAIN_SIZE, MD_GRAIN_POS, MD_FEEDBACK, MD_QUALITY, MD_TRIGGER, MD_PANIC,
  MD_ATTACK,MD_SWING,MD_RATCHET,MD_ROOT,MD_SCALE,MD_TRANSPOSE,MD_GRAIN_PITCH,
- MD_REVERSE,MD_DUCK_SOURCE,MD_DUCK,MD_DUCK_RELEASE,MD_ACCENT,MD_SHAPE,MD_CUTOFF,MD_RESONANCE,MD_FILTER,MD_BREATHE,MD_TONE_PRESET,MD_DELAY_SEND,MD_REVERB_SEND,MD_DELAY_TIME,MD_DELAY_FB,MD_REVERB_TIME,MD_FX_LEVEL,MD_BASS_MODE,MD_BASS_PATTERN,MD_GLIDE,MD_MARBLES,MD_TIDES,MD_TIDES_RATE,MD_WARPS,MD_BASS_STEP,MD_BASS_VALUE,MD_CLOCK_SOURCE,MD_MIDI_QUANTIZE,MD_GRAIN_NOISE,MD_SEQ_ENABLE,MD_SEQ_STEP,MD_SEQ_NOTE,MD_SEQ_VELOCITY,MD_SEQ_CHANCE,MD_SEQ_GATE,MD_SEQ_GENERATE,MD_SEQ_LENGTH,MD_RECORD,MD_CHORD_PATTERN,MD_CHORD_BARS,MD_CHORD_TRACKS,MD_NOTE_OFF,MD_CHORD_FOLLOW,MD_SCENE_CONFIRM,MD_KIT_MODE,MD_KIT_BANK,MD_KIT_PAD,MD_KIT_STEP,MD_KIT_GATE,MD_KIT_TUNE,MD_KIT_LEVEL,MD_KIT_CUTOFF,MD_KIT_SEND,MD_KIT_DECAY,MD_KIT_HISS,MD_KIT_GENERATE,MD_KIT_LENGTH,MD_KIT_TRIGGER,MD_SEQ_DIRECTION,MD_SEQ_FEEL,MD_SEQ_SHIFT,MD_LFO_TARGET,MD_LFO_SHAPE,MD_CHORD_COMPACT,MD_LFO2_TARGET=120,MD_LFO2_SHAPE,MD_LFO2_DEPTH,MD_LFO2_RATE,MD_MIDI_ROUTE=125,MD_MIDI_MACRO,MD_JOURNEY_MODE=128,MD_JOURNEY_LENGTH,MD_JOURNEY_BIOME,MD_JOURNEY_BARS,MD_JOURNEY_REPEATS,MD_JOURNEY_TRANSPOSE,MD_JOURNEY_KEEP,MD_JOURNEY_KEEP_TRACK,MD_LEARN_TARGET,MD_LEARN_TRACK,MD_LEARN_ARM,MD_LEARN_CLEAR,MD_LEARN_PORT,MD_LEARN_CHANNEL,MD_LEARN_CC,MD_LEARN_ENABLE,MD_LINK_SOURCE,MD_LINK_SIGNAL,MD_LINK_DEST,MD_LINK_TARGET,MD_LINK_DEPTH,MD_LINK_RELEASE,MD_DRIFT_MODE,MD_DRIFT_POSITION,MD_DRIFT_RATE,MD_DRIFT_CAPTURE,MD_DRIFT_DEPTH,MD_SEQ_COPY,MD_SEQ_PASTE,MD_SEQ_TRANSPOSE,MD_SEQ_MIRROR,MD_SEQ_RULE,MD_FILL,MD_SEQ_EXPRESSION,MD_ITINERA_START,MD_COMMAND_COUNT };
+ MD_REVERSE,MD_DUCK_SOURCE,MD_DUCK,MD_DUCK_RELEASE,MD_ACCENT,MD_SHAPE,MD_CUTOFF,MD_RESONANCE,MD_FILTER,MD_BREATHE,MD_TONE_PRESET,MD_DELAY_SEND,MD_REVERB_SEND,MD_DELAY_TIME,MD_DELAY_FB,MD_REVERB_TIME,MD_FX_LEVEL,MD_BASS_MODE,MD_BASS_PATTERN,MD_GLIDE,MD_MARBLES,MD_TIDES,MD_TIDES_RATE,MD_WARPS,MD_BASS_STEP,MD_BASS_VALUE,MD_CLOCK_SOURCE,MD_MIDI_QUANTIZE,MD_GRAIN_NOISE,MD_SEQ_ENABLE,MD_SEQ_STEP,MD_SEQ_NOTE,MD_SEQ_VELOCITY,MD_SEQ_CHANCE,MD_SEQ_GATE,MD_SEQ_GENERATE,MD_SEQ_LENGTH,MD_RECORD,MD_CHORD_PATTERN,MD_CHORD_BARS,MD_CHORD_TRACKS,MD_NOTE_OFF,MD_CHORD_FOLLOW,MD_SCENE_CONFIRM,MD_KIT_MODE,MD_KIT_BANK,MD_KIT_PAD,MD_KIT_STEP,MD_KIT_GATE,MD_KIT_TUNE,MD_KIT_LEVEL,MD_KIT_CUTOFF,MD_KIT_SEND,MD_KIT_DECAY,MD_KIT_HISS,MD_KIT_GENERATE,MD_KIT_LENGTH,MD_KIT_TRIGGER,MD_SEQ_DIRECTION,MD_SEQ_FEEL,MD_SEQ_SHIFT,MD_LFO_TARGET,MD_LFO_SHAPE,MD_CHORD_COMPACT,MD_LFO2_TARGET=120,MD_LFO2_SHAPE,MD_LFO2_DEPTH,MD_LFO2_RATE,MD_MIDI_ROUTE=125,MD_MIDI_MACRO,MD_JOURNEY_MODE=128,MD_JOURNEY_LENGTH,MD_JOURNEY_BIOME,MD_JOURNEY_BARS,MD_JOURNEY_REPEATS,MD_JOURNEY_TRANSPOSE,MD_JOURNEY_KEEP,MD_JOURNEY_KEEP_TRACK,MD_LEARN_TARGET,MD_LEARN_TRACK,MD_LEARN_ARM,MD_LEARN_CLEAR,MD_LEARN_PORT,MD_LEARN_CHANNEL,MD_LEARN_CC,MD_LEARN_ENABLE,MD_LINK_SOURCE,MD_LINK_SIGNAL,MD_LINK_DEST,MD_LINK_TARGET,MD_LINK_DEPTH,MD_LINK_RELEASE,MD_DRIFT_MODE,MD_DRIFT_POSITION,MD_DRIFT_RATE,MD_DRIFT_CAPTURE,MD_DRIFT_DEPTH,MD_SEQ_COPY,MD_SEQ_PASTE,MD_SEQ_TRANSPOSE,MD_SEQ_MIRROR,MD_SEQ_RULE,MD_FILL,MD_SEQ_EXPRESSION,MD_ITINERA_START,MD_ECHO_WOW,MD_ROOM_HOLD,MD_SHIMMER2,MD_COMMAND_COUNT };
 typedef struct { int32_t model,tone,harm,decay,level,send,hits,length,rotate,prob,note,pan,mute,speed,attack,ratchet,accent,shape,cutoff,resonance,filter,breathe; } md_track;
 typedef struct { int32_t delay_send,reverb_send,bass_mode,pattern,glide,marbles,tides,tides_rate,warps,edit_step; int32_t notes[16]; } md_extension;
 /* v12 preserves the four-byte step: chance and gate each supply one high bit.
@@ -28,9 +28,10 @@ static inline void md_step_set_rule(md_step *s,unsigned rule){
 typedef struct { uint8_t enabled,length,edit,generator; md_step steps[MD_STEPS]; } md_sequence;
 typedef struct { int16_t tune; uint16_t level,cutoff,send,decay; } md_pad;
 typedef struct { uint8_t enabled,bank,pad,step,length,generator,hiss,reserved; md_pad pads[8]; uint32_t gates[8]; } md_kit;
-/* Target IDs 0..6 keep their original meaning; 7/8 need firmware 2.4+. */
-enum { MD_LFO_TARGET_GRAIN_SIZE=7, MD_LFO_TARGET_GRAIN_POSITION=8, MD_LFO_TARGET_COUNT=9 };
-typedef struct { uint8_t direction[6],feel[6],shift[6],target[6],wave[6],compact,reserved; uint8_t target2[6],wave2[6]; uint16_t depth2[6],rate2[6]; } md_motion;
+/* IDs 0..6 retain their meaning; 7/8 require 2.4+, 9/10 require the 2.5 effect-LFO capability. */
+enum { MD_LFO_TARGET_GRAIN_SIZE=7, MD_LFO_TARGET_GRAIN_POSITION=8, MD_LFO_TARGET_DELAY_SEND=9, MD_LFO_TARGET_REVERB_SEND=10, MD_LFO_TARGET_COUNT=11 };
+typedef struct { uint8_t direction[6],feel[6],shift[6],target[6],wave[6],compact,echo_wow; uint8_t target2[6],wave2[6]; uint16_t depth2[6],rate2[6]; } md_motion;
+/* 2.5 ECHO-MOTION: echo_wow 0..100 (0 = the echo exactly as before; was a reserved byte that every older build requires to be 0). */
 /* v10: eight sections. 65535 means the complete home User Biome.
  * keep is an incoming-section bit mask. No audio or flash addresses are stored. */
 typedef struct { uint16_t biome; uint8_t bars,repeats,keep; int8_t transpose; uint8_t reserved[2]; } md_journey_section;
@@ -80,9 +81,13 @@ typedef struct { unsigned remaining, section, progress, preset, chapter, energy,
 void md_itinera_read(md_itinera_view *view);
 const char *md_itinera_name(unsigned preset);
 void md_set_vintage(int level);        /* 2.4 VINTAGE 0..2: each voice drifts a few cents, slowly (0 = off) */
-void md_set_tempo_shift(int shift);   /* 2.4: TEMPO RANGE 0..3: the own tempo divided by 1, 2, 4 or 8 */
+void md_set_tempo_shift(int shift);   /* TEMPO RANGE 0..5: the own tempo divided by 1, 2, 4, 8, 16 or 32 (2.4: 0..3) */
 void md_set_chorus(int on);          /* 2.4: CHORUS on (1) or off (0): a slow stereo chorus above about 250 Hz */
-void md_set_air(int level);          /* 2.4: AIR 0..3 (0 = off): a little sparkle above 7 kHz */
+void md_set_room_hold(int on);       /* 2.5 ROOM HOLD: 1 gently catches the room: its input fades out and the tail is held at the stability limit; 0 lets it return. Runtime setting (not saved), needs FX level > 0. */
+int md_room_hold(void);
+void md_set_shimmer2(int mode);      /* 2.5 SHIMMER 2: a second interval in the AIR shimmer: 0 off, 1 perfect fifth up (x1.5), 2 octave down (x0.5). Global setting (app preference, not in Biomes), only sounds with AIR > 0. */
+int md_shimmer2(void);
+void md_set_air(int level);          /* 2.5: AIR 0..3: high-frequency breath and increasing octave Shimmer; 0 = off. Global setting, not part of a Biome. */
 void md_set_mine(const uint16_t *ids,int count);   /* 2.4 MY DREAM: the starred Biomes (4 or more) that dream 24 walks through; 0 = its own list */
 void md_set_width(int level);        /* 2.4: stereo width 0..3 (0 = as it was): the sides widened, the mono sum unchanged */
 void md_set_level_match(int on);     /* 2.4: the factory Biomes' loudness trim on (1, the default) or off (0: the levels of 2.3) */
@@ -158,6 +163,7 @@ typedef struct {
 void md_render_stems(float *stereo,unsigned n,md_usb_stems stems);
 #endif
 const md_patch *md_state(void);
+int md_tempo_hundredths(void);   /* 2.5: hundredths of a BPM (TEMPO RANGE /32 of 30 = 0.94) */
 int md_tempo_tenths(void);   /* 2.4: the same in tenths of a BPM (TEMPO RANGE divides the project tempo, 30/8 = 3.75) */
 int md_tempo_now(void);      /* F-6: the tempo that times steps now: an external clock's, else the project's */
 int md_quality_active(void); /* FULL now: the setting, unless the admission guard or an overload took ECO */

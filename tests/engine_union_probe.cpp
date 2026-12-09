@@ -10,6 +10,9 @@
 #include <cstdio>
 #include <cstdint>
 #include <type_traits>
+#ifndef CEDAR_LINE_OF   /* the frozen baseline has no union line: its global array is the active line */
+#define CEDAR_LINE_OF(v,i) (cedar_line[i])
+#endif
 #ifndef ELEMENT_BODY
 #define ELEMENT_BODY(i) (element_body[(i)])
 #endif
@@ -60,7 +63,10 @@ static void state(){
   default:break;
   }
  }
- put(cedar_state,sizeof cedar_state);put(cedar_line,sizeof cedar_line);
+ put(cedar_state,sizeof cedar_state);
+ /* 2.5 K2: compare the ACTIVE Cedar/Bowed lines only. The old global cedar_line kept dead bytes of a voice that had left Cedar; nothing reads
+  * them, and the union (zeroed on every model change) has none. Baseline (global array) and variant (voice-owned line) hash the same bytes. */
+ for(unsigned i=0;i<6;i++){const Voice &v=voices[i];if(v.model==MD_CEDAR||v.model==MD_BOWED)put(CEDAR_LINE_OF(v,i),1024);}
 }
 static float lr[512];static int16_t stems[8*521];static unsigned pos;
 static void render(unsigned block){

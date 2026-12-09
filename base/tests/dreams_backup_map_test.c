@@ -91,6 +91,11 @@ static void ota_show(uint32_t step, int32_t code) { (void)step; (void)code; }
 static void ota_commit(const uint8_t *parm) { (void)parm; }
 #include "../bsp/chip/ota.c"
 
+/* This standalone map test does not link the app. Supply its borrowed scratch
+ * storage; app invalidation and snapshot lifetimes are verified by the actual-app tests. */
+#ifdef APP_BACKUP_BUF
+uint8_t APP_BACKUP_BUF[ST_PAYLOAD_MAX] __attribute__((aligned(4)));
+#endif
 #include "../device/backup.c"
 
 static int in_store(uint32_t off, uint32_t n)     /* the 18 objects' sectors, the journal record's */

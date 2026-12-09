@@ -54,7 +54,7 @@ function hardwarePost(m){
   if(m.type==='app'&&m.cmd==='command'){
    if(m.c===113||m.c===114){await hardwareBank(m.c===114?'save':'load');return;}
    // Continuous knobs are coalesced. Ordered sequence edits and actions are never coalesced.
-   if([1,2,3,4,5,9,11,14,15,22,23,24,28,29,37,38,39,40,41,42,44,46,47,48,49,50,51,54,55,56,57,58,94,122,123].includes(m.c)){
+   if([1,2,3,4,5,9,11,14,15,22,23,24,28,29,37,38,39,40,41,42,44,46,47,48,49,50,51,54,55,56,57,58,94,122,123,163].includes(m.c)){
     hardwareParams.set(m.c+':'+m.t,[m.c,m.t,m.v]);if(!hardwareFlush)hardwareFlush=setTimeout(()=>flushHardwareParams().catch(deviceError),45);return;
    }
    await flushHardwareParams();if((m.c>=100&&m.c<120)||m.c===127)await d.ui(m.c,m.t,m.v);else await d.command(m.c,m.t,m.v);
@@ -106,6 +106,8 @@ async function pollHardware(){
 function downloadDeviceFile(bytes,name,type){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 function syncSequencePageAvailability(d){
  for(const p of [40,41,42])document.querySelector(`[data-page="${p}"]`).disabled=!!d&&d.pages<=p;
+ const echo=document.querySelector('[data-page="46"]');if(echo)echo.disabled=!!d&&(d.pages<=46||!d.echoWow);
+ const space=document.querySelector('[data-page="47"]');if(space)space.disabled=!!d&&(d.pages<=47||!d.creativeSpace);
 }
 async function disconnectHardware(){
  const d=hardwareDevice;if(!d||hardwareBusy)return;clearInterval(hardwarePoll);clearTimeout(hardwareFlush);hardwareParams.clear();

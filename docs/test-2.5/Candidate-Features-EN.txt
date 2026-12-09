@@ -1,0 +1,90 @@
+MUTABLE DREAMS 2.5 — TEST CANDIDATE FEATURES
+Prepared for Sarmiento / Funkelectric by Kid Bunka, 9 December 2026.
+Prepared local TEST package. Technical checks passed within the scopes below; tester/listening acceptance is still required before Stable.
+Target: normal firmware 7D583A5F, not an instrumented profiler.
+
+TIME AND LEVEL
+• /16 and /32 tempo ranges reach 30/32 = 0.9375 BPM, displayed as 0.94 BPM.
+  The display shows hundredths at slow tempos; long Dream timing follows the range.
+  Incoming MIDI clock keeps its incoming tempo.
+• Level Match applies the revised +6 dB output matching, trims and soft output knee.
+  Compare at a controlled physical master level.
+
+SPACE AND MOTION
+• A longer shared room and the original octave-up Shimmer through global AIR.
+  Cloud AIR is separate: noise recorded into the granular tape.
+• Room Hold gently catches the room tail, then returns to the normal decay setting.
+  It is temporary and level dependent; it is not an indefinite freeze. K1 on the
+  new FX / DREAM / SPACE page engages/releases it. On DREAM / SPACE, SEL releases it; on other pages SEL keeps its
+  normal action. Panic, explicit Biome loads and backup restores also release it. It is never saved.
+• Shimmer 2 adds a perfect fifth up or an octave down alongside the original octave
+  voice. It needs global AIR above Off. K2 selects its type; Stop + SAVE keeps
+  the type globally. It is not part of an exported Biome. Hold and both shimmer
+  voices share the qualified feedback bound, including transitions between types.
+• K3 room tail and K4 combined echo/room return remain together on that page.
+• Echo Wow/Flutter adds Off, Soft, Tape and Worn depth ranges, with depth, echo time,
+  feedback and return on FX / ECHO / MOTION. It is saved with the Biome.
+• Independent LFO destinations for each track's Delay Send and Room Send.
+  Grain Size and Position were already available in 2.4.
+
+WORLDS, SOUNDS AND PLAYING
+• Eight Night Worlds and four Day Worlds extend the factory collection to 312
+  entries including Blank. Six freely assignable tracks, 24 existing engines and
+  664 Tone starting points remain available; these are not 664 newly added sounds.
+• Extra Worlds supplies six separate compositions and four labelled room-motion
+  variants. These are files to preview/import, not ten additional factory IDs.
+• Four MIDI performance companions: Dub Room, Cloud Hands, Drift Passage and six
+  track faders. They explain 18 example assignments across the existing Learn
+  slots, with pickup. The guide does not send MIDI or overwrite mappings.
+• Search Web Studio sound presets by name or engine. The current voice stays
+  visible; searching alone never changes the music.
+• Import inspection explains voices, tempo, required capabilities and temporary
+  granular audio before loading. Preview/cancel, unsaved-change guards and explicit
+  connection checks accompany the extra collection.
+• Context help, screen-reader cards, bidirectional page navigation and button
+  lights cover the new pages. The Web SEL label follows a pending Biome load.
+• The grain guide explains fill, Freeze, refill, temporary audio, saved files and
+  the difference between the USB stereo mix and dry track channels.
+
+ROOM FOR FUTURE WORK
+• CPU2 now also processes shared echo, room and shimmer jobs with the established
+  ownership, boot-parity and failure checks. Actual device improvements were
+  measured on four fixtures; they are not a promise of doubled performance.
+• Lossless kit packing and folded Satin/Spectral tables preserve all 80,000 sample
+  values, 8,192 table pairs and the compared full audio streams. The isolated
+  packing change saved 65,948 linked flash bytes. In scoped six-voice wavetable
+  stress windows it cost about 96–97 microseconds per callback; it is a space
+  optimisation, not a uniform speedup.
+• This combined normal binary leaves 63,220 bytes of flash and 22,500 bytes of
+  SRAM free, including an unchanged 8,192-byte reserve: 14,308 SRAM bytes remain
+  above that reserve. Free memory does not by itself guarantee CPU headroom.
+• Read-only diagnostics report 192 actual device FX parity cases and the elapsed
+  time of the latest application initialisation, at power-on or after a backup
+  restore. The first measured run took about 1.19 seconds for the FX checks alone;
+  these checks add to start/restore time.
+
+QUALIFICATION AND LIMITS
+The unchanged DSP has182 host runs plus app/storage/WASM/editor/compatibility checks. Historical0E2FAF3B passed16 scoped windows and an actual1800.5-second Deep Dream (peak4721us/5804). Its physical A-B-cold-A used two real SEL presses,22 nonempty synthetic objects, five rejection cases and a fully power-disconnected restart; saved Shimmer2 returned and unsaved Hold cleared. Exact public2.4 original-data return passed. Bank/persistence code is unchanged; that physical cold-start result belongs to0E, not a new power-disconnected7D test.
+
+The previous normalD4ACF1A6 passed16 further audio windows, the actual SEL/fine-tempo/Dream-release inputs and an input-heavy window. Only two card-drawing functions and their pure clipping helper changed for7D583A5F; audio, storage, controls and Web input source remain identical. Exact pixels and active-reader strings matched in66,560 card comparisons across20-/30-row configurations. Claude independently reviewed the supplied patch; actual WASM checks passed.
+
+Normal7D583A5F then passed its actual device comparison against D4 in A-B-A order: six20second windows total, two on7D, identical fixed250ms paired-parameter schedule. On7D the observed frame rates were [12.64777364906531, 13.243573446055509]; paired D4 ranges were [[10.449007605503123, 10.444901951970891], [11.047216700157431, 11.048129873655514]]. These are completed app-frame rates in two fixtures, not LCD refresh or a universal speedup. Peak candidate callback: 3649us/5804; observed candidate free stacks: [18144, 2128, 2044] bytes. No new audio/USB/nonfinite/worker errors or ECO reductions. The192 FX initialisation cases passed. Native fine-tempo, Dream SEL release and explicit page47 Panic/Hold checks also passed on7D. Original22 saved objects, live Biome, UI, preferences and MIDI returned exactly under public2.4. Physical encoder feel and subjective hearing still need tester feedback.
+
+One physical FM-1 has been measured. Other flash/board variants, external MIDI
+hardware combinations and subjective sound quality need their own checks. Dense
+settings may still use ECO. Granular audio remains temporary RAM and is not in
+saved banks. New 2.5 effect parameters and modulation targets need their matching
+firmware; retain an original pre-update backup for returning to 2.4.
+
+NOT INCLUDED
+No indefinite Hold, speculative Hold-rounding sound change, new pitch anti-alias
+filter, automatic MIDI remapping, or integrated third-party visualizer is claimed.
+The separate visualizer handoff asks for the actual repository, licence and API.
+
+Created by Kid Bunka. Thank you to Sarmiento / Funkelectric and the community.
+
+INTERACTION FOLLOW-UP
+See Interaction-Changes-EN.txt for stable numeric sliders, SEL fine-tempo, Dream release correction, correct Envelope units and the WebStudio state/readout improvements.
+
+JOURNEY COMPATIBILITY LIMIT
+Portable factory references currently cover the first272 entries including Blank. To use a newer factory/imported world, load it as your home and choose This Biome. Referencing several separate newer worlds needs a future storage/migration update. WebStudio now matches the actual supported range rather than silently clamping a requested newer ID.
