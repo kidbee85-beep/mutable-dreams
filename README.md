@@ -36,3 +36,5 @@ Special thanks to **Sarmiento / Funkelectric** for testing, analysis, feedback a
 The combined application is GPL-3.0; selected original DSP by Émilie Gillet / Mutable Instruments retains MIT notices, and fm1-base / felucca-bsp retains MPL-2.0 and other component notices. See `LICENSE`, `LICENSE-MIT.txt`, `LICENSING-GPL.txt` and the supplied source. Mutable Dreams is independent of M-VAVE, Mutable Instruments and Hügelton.
 
 The firmware GPL statement does not relicense the separately supplied Sarmiento browser renderer (`assets/visualizer/glyph-renderer.js`, `glyph-atlas.js`) or supplied logo. Those retain their project-specific permission, creator rights and notices; see `assets/visualizer/NOTICE.txt` and `docs/Visualizer-Sarmiento-Permission.txt`.
+
+The `gh-pages` branch deploys the website and retains historical assets. Use [main](https://github.com/kidbee85-beep/mutable-dreams/tree/main) or the exact 2.5 Source.zip for the current firmware source; see [publication scope](https://kidbee85-beep.github.io/mutable-dreams/SOURCE-PUBLICATION.md).
