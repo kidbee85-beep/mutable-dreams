@@ -3,7 +3,9 @@
 MIT OR GPL-3.0-only. 16 kHz PCM is an intentional Lo-Fi source, mixed at 44.1 kHz.
 """
 from pathlib import Path
-import math,random,json
+import math,random,json,sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import kit_pcm_pack
 R=Path(__file__).resolve().parents[1];rate=16000
 lengths=[.22,.13,.055,.10,.035,.12,.10,.24];arrays=[];meta=[]
 for bank in range(5):
@@ -45,8 +47,8 @@ def pack12(pcm):
  out=[]
  for i in range(0,len(pcm),2):a,b=q[i],q[i+1];out+=[a>>4,((a&15)<<4)|(b>>8),b&255]
  return out
-lines=['/* Generated original PCM: tools/generate_lofi.py. MIT OR GPL-3.0-only. 12-bit, two samples in three bytes. */']
-for i,pcm in enumerate(arrays):lines+=['static const uint8_t kit_pcm_'+str(i)+'[]={',','.join(map(str,pack12(pcm))),'};']
+lines=['/* Generated original PCM: tools/generate_lofi.py + tools/kit_pcm_pack.py. MIT OR GPL-3.0-only. 12-bit samples, lossless 32-sample block-delta packing (format: tools/kit_pcm_pack.py). */']
+for i,pcm in enumerate(arrays):lines+=['static const uint8_t kit_pcm_'+str(i)+'[]={',','.join(map(str,kit_pcm_pack.pack_array([max(-2048,min(2047,round(v/16))) for v in pcm]))),'};']   # 2.5: lossless block-delta packing of the same 12-bit values
 lines+=['struct KitSample {const uint8_t *data;unsigned size;};','static const KitSample kit_samples[40]={'+','.join('{kit_pcm_'+str(i)+','+str(len(v))+'}' for i,v in enumerate(arrays))+'};']
 (R/'app/dsp/lofi_samples.inc').write_text('\n'.join(lines)+'\n')
 (R/'presets/lofi-samples.json').write_text(json.dumps({'source':'Original synthesized one-shots; no external samples','pcm_bytes':sum((len(v)+1)//2*3 for v in arrays),'samples':meta},indent=2)+'\n')

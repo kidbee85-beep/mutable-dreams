@@ -195,7 +195,8 @@ static void itinera_enter(){
  // Budget the remaining time against the remaining sections. Leave the final
  // patch playing until the session fades out, even when the bar rounds down.
  const unsigned time=left>1?seconds+seconds*drift/100:seconds+8;
- itinera.section_steps=bound(((time*patch.tempo>>tempo_shift)+120)/240,1,4095)*16;   /* 2.4: the tempo the sound really has (TEMPO RANGE divides it) */
+ if(tempo_shift<=3)itinera.section_steps=bound(((time*patch.tempo>>tempo_shift)+120)/240,1,4095)*16;   /* 2.4: the tempo the sound really has (TEMPO RANGE divides it); whole bars */
+ else itinera.section_steps=bound((time*patch.tempo+(15u<<tempo_shift>>1))/(15u<<tempo_shift),2,4095);   /* 2.5: below 3.75 BPM a bar lasts minutes: a section counts steps (a 16th is 8 s at /16, 16 s at /32), at least 2 */
  for(unsigned i=0;i<4;i++)itinera.macros[i]=patch.macro[i];
  for(unsigned i=0;i<MD_TRACKS;i++)itinera.fade[i]=itinera.part&&itinera_role(patch,i)==0?.35f:1.f;
  // K-8: VARIED dreams rest for one or two bars in about every other scene,

@@ -20,6 +20,8 @@ ble_diag = false
 ble_midi_time = false
 backup = true
 mirror = true
+# Stock ST7789V voltage/gamma setup; newer-panel clock guard lives in base/device/lcd.c.
+lcd_panel = true
 usb_audio_in = true
 usb_audio_channels = 8
 usb_audio_out = false
@@ -33,7 +35,7 @@ o2 = ["third_party/elements/dsp/exciter.cc", "third_party/elements/dsp/resonator
 include = ["third_party"]
 vendored = ["third_party/"]
 # Optimize DSP loops without fast-math or changed floating-point contraction.
-o2_cflags = ["-DMD_MIX_DEVICE", "-DMD_ENGINE_UNION", "-DMD_ELEMENTS_BODY_UNION", "-DMD_SOURCE_MIX_PIPELINE", "-O3", "-DTEST", "-ffunction-sections", "-fdata-sections", "-DMD_DSP_RAM"]
+o2_cflags = ["-DMD_CPU2_FX_DEVICE", "-DMD_MIX_DEVICE", "-DMD_ENGINE_UNION", "-DMD_ELEMENTS_BODY_UNION", "-DMD_SOURCE_MIX_PIPELINE", "-O3", "-DTEST", "-ffunction-sections", "-fdata-sections", "-DMD_DSP_RAM"]
 # 2.2 development: the engines called per audio block run from RAM on the FM-1 (third_party/md_ram.h)
 ram_units = ["third_party/rings/dsp/resonator.cc", "third_party/elements/dsp/exciter.cc", "third_party/elements/dsp/resonator.cc", "third_party/plaits/dsp/engine/fm_engine.cc", "third_party/plaits/dsp/engine/virtual_analog_engine.cc", "third_party/plaits/dsp/engine/additive_engine.cc"]
 licence = "GPL-3.0-only"

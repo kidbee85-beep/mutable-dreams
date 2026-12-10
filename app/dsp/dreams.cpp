@@ -22,6 +22,9 @@
 #if defined(MD_MIX_DEVICE) && defined(PLAT_HOST) && !defined(MD_MIX_DEVICE_TEST)
 #undef MD_MIX_DEVICE
 #endif
+#if defined(MD_CPU2_FX_DEVICE) && defined(MD_MIX_DEVICE)
+#define MD_CPU2_FX 1
+#endif
 #ifdef MD_MIX_DEVICE
 #define MD_MIX_PIPELINE 1
 #if !defined(FM1B_UAC_CH) || FM1B_UAC_CH != 8
@@ -34,6 +37,9 @@ extern "C" {
 #if defined(MD_MIX_PIPELINE) && defined(MD_PROFILE)
 #error "Pipeline stage timing needs a separate profiler; legacy per-voice timing is not valid for overlap"
 #endif
+#if defined(MD_CPU2_FX) && (!defined(MD_MIX_PIPELINE) || defined(MD_PROFILE))
+#error "MD_CPU2_FX needs the ordered mix pipeline and excludes the profiler"
+#endif
 #ifdef MD_MIX_PIPELINE
 #if !defined(PLAT_HOST) && !defined(MD_MIX_DEVICE)
 #error "Device pipeline requires the actual FM-1 backend"
@@ -43,6 +49,7 @@ extern "C" {
 int md_mix_worker_available_device(void);
 int md_mix_worker_ready_device(void);
 int md_mix_worker_submit_device(void *);
+int md_fx_worker_submit_device(void *);
 int md_mix_worker_wait_device(void);
 int md_mix_worker_failed_device(void);
 void md_mix_worker_reject_device(void);
@@ -108,6 +115,9 @@ constexpr unsigned Q=64, GN=131072, GM=GN-1;
 #error "Elements body sharing requires the voice engine union"
 #endif
 #ifdef MD_ENGINE_UNION
+/* Trivial wrapper, not a bare array: C++11 placement-new of an array may add a cookie and says nothing about lifetime. A trivial
+ * class object is begun with `new (&engine.cedar) CedarLine()` (value-initialised: zero, as the old cedar_reset memset). */
+struct CedarLine{int16_t s[512];};
 using VoiceHat=plaits::HiHat<plaits::SquareNoise,plaits::SwingVCA,false,true>;
 union VoiceEngine {
  plaits::AdditiveEngine additive;plaits::FMEngine fm;plaits::VirtualAnalogEngine va;
@@ -115,6 +125,8 @@ union VoiceEngine {
 #ifdef MD_ELEMENTS_BODY_UNION
  elements::Resonator elements;
 #endif
+ /* 2.5 K2: the Cedar/Bowed string line (1 KiB) lives in the voice's engine storage; those two models construct no engine. */
+ CedarLine cedar;
  VoiceEngine() {} // reset_voice constructs exactly one member with placement new.
  ~VoiceEngine() {} // destroy_voice_engine ends that member before storage reuse.
 };
@@ -182,26 +194,74 @@ static int16_t tape[GN] POOL;
 // Independent effect storage: never borrow or shorten the granular tape.
 static int16_t echo[16384] POOL;
 // Each line keeps its original audible delay length; only unreachable tail storage is removed.
-static constexpr unsigned room_lens[4]={887,1013,1151,1201};
+/* 2.5: the room lines are about 1.7 times longer (887/1013/1151/1201 -> primes 1511/1723/1951/2039 samples, 34-46 ms) so that a long tail is dense instead of metallic; the decay below is longer too. */
+static constexpr unsigned room_lens[4]={1511,1723,1951,2039};
 static constexpr unsigned room_base[4]={0,room_lens[0],room_lens[0]+room_lens[1],room_lens[0]+room_lens[1]+room_lens[2]};
 static constexpr unsigned room_cells=room_base[3]+room_lens[3];
-static_assert(room_cells==4252,"packed room active cells");
+static_assert(room_cells==7224,"packed room active cells");
 static int16_t room[room_cells];
 // Two short input allpasses soften discrete room echoes without more voices.
 static constexpr unsigned diffusion_len[2]={113,181};
 static constexpr unsigned diffusion_cells=diffusion_len[0]+diffusion_len[1];
 static float room_diffusion[diffusion_cells];static unsigned diffusion_head[2];
-static_assert(sizeof room==8504&&sizeof room_diffusion==1176,"exact active room/allpass storage");
+static_assert(sizeof room==14448&&sizeof room_diffusion==1176,"exact active room/allpass storage");
+/* 2.5 ROOM TAIL: the 2.4 law .45 + .5 x tail gave a tail of 0.2 to 0.6 s at the most; this one reaches seconds at the top and stays
+ * close to 2.4 at the bottom. The feedback matrix is orthogonal (a reflection), so any decay below 1 is stable. */
+#ifndef ROOM_DAMP
+#define ROOM_DAMP(d) ((d)>.8f?fminf(.6f,.3f+((d)-.8f)*2.f):.3f)
+#endif
+static float room_decay_for(int tail){static int last=-1;static float value;if(tail!=last){const float u=(float)tail*(1.f/850.f);value=.50f+.485f*powf(u,.9f);last=tail;}return value;}   /* powf only when ROOM TAIL changes */   /* tail is 0..850 (unit() is defined later) */
 static bool fx_active;
 // K-4: the room lines' slow read movement during Itinera (phase 0..1 each).
 static float room_mod_phase[4];
 static unsigned echo_head,room_head[4];
 static float echo_lp,room_lp[4],fx_smooth,delay_smooth=8820,fx_highpass_in,fx_highpass_out;
+/* 2.5 ECHO-MOTION: tape wow (0.45 Hz) plus a quarter-depth flutter (14x) moves the echo read position by up to
+ * ECHO_WOW_MAX samples. Only the FX stage owns these two states. Depth 0 leaves the read position, and so every sample, as before. */
+static float echo_wow_depth;static uint32_t echo_wow_phase;
+/* 2.5 ROOM HOLD (prototype): a runtime gesture, not part of a patch. The room input fades out (time constant ~0.4 s) and the loop gain rises to the stability limit that the
+ * shimmer cascade already uses (.995 - cascade share), so the tail is held; on release it falls back over ~1.9 s ("a gentle ride"). One eased value, owned by the FX stage; 0 and
+ * target 0 leave every sample as before. The loop stays below gain 1 (orthogonal feedback matrix, damping), so a hold cannot grow. */
+static uint8_t room_hold_on;static float room_hold_smooth;
+#define ROOM_HOLD_IN .00006f
+#define ROOM_HOLD_OUT .000012f
+#define ECHO_WOW_MAX 40.f
+#define ECHO_WOW_INC 43826u   /* 2^32 * 0.45 / 44100 */
+static inline float echo_wow_parabola(uint32_t p){const float x=(float)(int32_t)p*(1.f/2147483648.f);return 4.f*x*(1.f-(x<0.f?-x:x));}   /* no library call (worker) */
+static inline float echo_wow_offset(uint32_t p){return echo_wow_parabola(p)+.25f*echo_wow_parabola(p*14u);}
+#if defined(TEST)
+extern "C" void md_echo_wow_state(float *depth,uint32_t *phase){*depth=echo_wow_depth;*phase=echo_wow_phase;}   /* host tests only */
+#endif
+static inline float echo_wow_amount(unsigned wow){const float a=wow*(ECHO_WOW_MAX/100.f);return a<ECHO_WOW_MAX?a:ECHO_WOW_MAX;}   /* patch byte 0..100 -> depth in samples; capped so no rounding mode can exceed the worker's fx_valid bound */
 static float diffuse_room(float x){
  const unsigned *const length=diffusion_len;
  for(unsigned j=0;j<2;j++){float delayed=room_diffusion[(j?diffusion_len[0]:0)+diffusion_head[j]];float y=delayed-.62f*x;room_diffusion[(j?diffusion_len[0]:0)+diffusion_head[j]]=x+.62f*y;x=y;if(++diffusion_head[j]>=length[j])diffusion_head[j]=0;}
  return x;
 }
+/* 2.5 SHIMMER (AIR SOFT/OPEN/BRIGHT): an octave-up pitch shifter in the room's feedback. The room's output (the mean of the four line reads) is
+ * written to a ring of 2048 samples; two heads read it at twice the speed (so exactly +12 semitones, whole samples, no interpolation), 512 samples
+ * apart, with triangular windows that always add to one. The input octave copy and a small filtered feedback share feed the long room. AIR off disables the octave copy. */
+static constexpr unsigned shimmer_len=1024;
+static_assert(shimmer_len>=1024&&(shimmer_len&(shimmer_len-1))==0,"pitch read ages0..1023 require a power-of-two ring");
+static int16_t shimmer_buf[shimmer_len];static unsigned shimmer_w,shimmer_d;static float shimmer_lp,shimmer_dc,shimmer_g;static bool shimmer_dirty;
+/* 2.5 SHIMMER 2 (prototype): a second head on the SAME ring (no new buffer). Its read age moves in half samples (0..2047 = 0..1023.5), so the read speed is exactly x1.5
+ * (fifth up, +702 cents) or x0.5 (octave down), with the same two-head triangular windows as the octave head and a plain average for the half positions. Its share is eased
+ * (gain .0005 per sample), a change of kind fades the old one out first, and mode 0 adds no arithmetic at all. FX-owned states. */
+#ifdef MD_FX_PROBE
+struct FxSelftestCase{unsigned n;bool wow_target,wow_depth,hold_target,hold_smooth;unsigned mode,kind;bool g2,air;};static FxSelftestCase fx_selftest_log[512];static unsigned fx_selftest_logged;   /* host tests: what the boot matrix really starts from */
+static float fx_probe_cap,fx_probe_dec;   /* host tests: the decay cap and loop gain last used while Shimmer 2 was active */
+#endif
+static unsigned shimmer2_d;static float shimmer2_g;static uint8_t shimmer2_kind,shimmer2_setting;
+#define SHIMMER2_LEVEL(m) ((m)==1u?.55f:.70f)   /* share of the input octave's level */
+#define SHIMMER2_CASCADE(m) ((m)?1.f+SHIMMER2_LEVEL(m):1.f)   /* the second head reads the cascade too: the decay cap leaves room for it */
+static inline float shimmer2_read(unsigned e){const unsigned k=e>>1;const float a=(float)shimmer_buf[(shimmer_w-k)&(shimmer_len-1)];return (e&1u)?.5f*(a+(float)shimmer_buf[(shimmer_w-k-1u)&(shimmer_len-1)]):a;}
+static void shimmer_reset(){memset(shimmer_buf,0,sizeof shimmer_buf);shimmer_w=shimmer_d=0;shimmer_lp=shimmer_dc=shimmer_g=0.f;shimmer_dirty=false;shimmer2_d=0;shimmer2_g=0.f;shimmer2_kind=0;}
+#ifndef SHIMMER_LEVELS
+#define SHIMMER_LEVELS {0.f,.25f,.5f,.8f}   /* the octave copy of the room's input that goes into the lines */
+#endif
+#ifndef SHIMMER_FEEDBACK
+#define SHIMMER_FEEDBACK {0.f,.004f,.006f,.008f}   /* how much of the room's own output goes through the shifter again (the cascade): small, see the decay cap below */
+#endif
 /* O-3: with the effect return at zero and its smoothing below -140 dB, the
  * echo and room stop running: their lines are cleared (so a later return
  * starts from silence, never from an old tail) and the per-sample effect
@@ -209,9 +269,9 @@ static float diffuse_room(float x){
 static void rest_fx(){
  fx_active=false;fx_smooth=0;
  memset(room_diffusion,0,sizeof room_diffusion);memset(echo,0,sizeof echo);memset(room,0,sizeof room);memset(room_lp,0,sizeof room_lp);
- echo_lp=fx_highpass_in=fx_highpass_out=0;
+ shimmer_reset();echo_lp=fx_highpass_in=fx_highpass_out=0;
 }
-static void reset_fx(){fx_active=false;memset(room_diffusion,0,sizeof room_diffusion);memset(diffusion_head,0,sizeof diffusion_head);memset(echo,0,sizeof echo);memset(room,0,sizeof room);memset(room_head,0,sizeof room_head);memset(room_lp,0,sizeof room_lp);echo_head=0;echo_lp=fx_smooth=fx_highpass_in=fx_highpass_out=0;delay_smooth=8820;}
+static void reset_fx(){fx_active=false;shimmer_reset();memset(room_diffusion,0,sizeof room_diffusion);memset(diffusion_head,0,sizeof diffusion_head);memset(echo,0,sizeof echo);memset(room,0,sizeof room);memset(room_head,0,sizeof room_head);memset(room_lp,0,sizeof room_lp);echo_head=0;echo_lp=fx_smooth=fx_highpass_in=fx_highpass_out=0;delay_smooth=8820;room_hold_smooth=0.f;echo_wow_depth=0;echo_wow_phase=0;}
 static void creative_defaults(md_patch &p){p.version=MD_PATCH_VERSION;memset(p.links,0,sizeof p.links);for(auto &l:p.links)l.release=300;memset(&p.drift,0,sizeof p.drift);p.drift.depth=1000;p.drift.rate=250;}
 static void journey_defaults(md_patch &p){creative_defaults(p);memset(&p.journey,0,sizeof p.journey);p.journey.length=1;for(auto &s:p.journey.section){s.biome=65535;s.bars=4;s.repeats=1;}}
 static void motion_defaults(md_patch &p){journey_defaults(p);memset(&p.motion,0,sizeof p.motion);}
@@ -309,8 +369,8 @@ static int clock_tempo;
 /* 2.4 VINTAGE: each voice drifts a few cents, slowly and differently, as old synths do: a new random target every 3 to 9 s, eased over about
  * 4 s (peak +- 6 or +- 14 cents). Off: no work at all, no random numbers drawn. */
 static uint8_t finish_vintage;static float vint_off[6],vint_target[6];static uint16_t vint_wait[6];static uint32_t vint_rng=0x1f123bb5u;
-static uint8_t tempo_shift;   /* 2.4 TEMPO RANGE: the own tempo is divided by 1, 2, 4 or 8 (the saved tempo stays 30..220); an outside clock is not divided */
-static int tempo_now(){return clock_source&&clock_tempo?clock_tempo:patch.tempo>>tempo_shift;}
+static uint8_t tempo_shift;   /* TEMPO RANGE (2.4: 0..3, 2.5: 0..5): the own tempo is divided by 1, 2, 4, 8, 16 or 32 (the saved tempo stays 30..220: 0.94 BPM at the slowest); an outside clock is not divided */
+static int tempo_now(){if(clock_source&&clock_tempo)return clock_tempo;const int t=patch.tempo>>tempo_shift;return t<1?1:t;}   /* whole BPM, at least 1; tempo_f() is the exact one */
 static float tempo_f(){return clock_source&&clock_tempo?(float)clock_tempo:(float)patch.tempo/(float)(1<<tempo_shift);}
 // F-2: MIDI placed in this callback's block by its arrival time (frames from
 // the block's start), played where it falls instead of at the block's start.
@@ -413,6 +473,7 @@ static void reset_voice(unsigned i) {
 #ifdef MD_ELEMENTS_BODY_UNION
  case MD_ELEMENTS:new (&v->engine.elements) elements::Resonator();break;
 #endif
+ case MD_CEDAR:case MD_BOWED:new (&v->engine.cedar) CedarLine();break; // trivial: no destructor, voice_engine_live stays clear
  default:break;
  }
  if(model==MD_FM||model==MD_VA||model==MD_HARMONIC||model==MD_KICK||model==MD_SNARE||model==MD_HAT||model==MD_RINGS
@@ -469,7 +530,7 @@ static float kit_scene_gain=1.f,kit_scene_step=0.f;
 #include "grids.inc"
 /* 2.4: the loudness trim of the factory Biomes (tools/gen_biome_trim.py). The Biomes differed by 12 LU between the quietest
  * and the loudest tenth; the trim lifts the quiet ones, never above the loudest true peak a Biome has had, never lowers one.
- * It depends only on the loaded Biome's number: nothing is saved, User Biomes and the Blank Biome are not trimmed. */
+ * It depends only on the loaded Biome's number: nothing is saved. The relative factory trim excludes User/Blank; the 2.5 global +6 dB includes them. */
 #include "biome_trim.inc"
 static float trim_gain=-1.f;
 static uint8_t level_match_off,finish_width,finish_air,finish_chorus;   /* 2.4: LEVEL MATCH off (the 2.3 levels), WIDTH 0..3 (a setting of the app, not of a patch) */
@@ -480,13 +541,18 @@ static int16_t chorus_buf[2][1024];static uint16_t chorus_pos;static float choru
 static float air_amount,air_env,air_lp1[2],air_lp2[2];static uint32_t air_seed=0x2545F491u;   /* 2.4 AIR: a breath of noise above about 7 kHz that follows the sound */
 static float trim_target_gain(){
  const int id=patch.biome_id;
- return level_match_off?1.f:id>=0&&id<(int)(sizeof biome_trim)&&biome_trim[id]?stmlib::SemitonesToRatio(biome_trim[id]*.99658f):1.f;   /* half dB: x 12/6.0206/2 semitones */
+ if(level_match_off)return 1.f; // OFF preserves the pre-2.5 gain path.
+ const float matched=id>=0&&id<(int)(sizeof biome_trim)&&biome_trim[id]?stmlib::SemitonesToRatio(biome_trim[id]*.99658f):1.f;
+ // 2.5: +6 dB for every ON output, including User/Blank and zero-trim entries.
+ // Before master/sleep/PCM, after Dream levelling; the existing eased trim
+ // softens hot edited sounds toward full scale. Dry USB stems stay independent.
+ return matched*1.995262315f;   /* 10^(6/20); table steps remain half dB */
 }
 #include "lofi_kit.inc"
 static void clear_audio() {
  fill_state=0;
  memset(journey_release,0,sizeof journey_release);memset(journey_dry_last,0,sizeof journey_dry_last);
- creative_reset();learn_reset();learn_cancel();kit_reset();reset_fx();tape_valid=0;writehead=grainclock=0;
+ creative_reset();learn_reset();learn_cancel();kit_reset();reset_fx();room_hold_on=0;   /* the room is empty: a runtime hold (Panic, a reloaded patch, a new scene) is released with it */tape_valid=0;writehead=grainclock=0;
  memset(grains,0,sizeof grains);memset(repeats,0,sizeof repeats);
  memset(dcx,0,sizeof dcx);memset(dcy,0,sizeof dcy);feedback_lp=duckenv=grain_noise_smooth=grain_noise_lp=0;memset(seq_gate,0,sizeof seq_gate);record_mode=0;record_note=record_step=-1;
 }
@@ -501,28 +567,34 @@ static void factory_scene(md_patch &patch,int id) {
  const uint8_t *bytes=biome_values+biome.at;
  uint32_t bits=0;
  unsigned available=0;
- auto take=[&](unsigned field)->int32_t{
-  const unsigned width=factory_widths[field];
+ auto raw=[&](unsigned width)->uint32_t{
   while(available<width){
    bits|=(uint32_t)*bytes++<<available;
    available+=8;
   }
-  const int32_t value=factory_minimums[field]+(int32_t)(bits&((1u<<width)-1u));
+  const uint32_t value=bits&((1u<<width)-1u);
   bits>>=width;
   available-=width;
   return value;
  };
+ auto take=[&](unsigned field)->int32_t{return factory_minimums[field]+(int32_t)raw(factory_widths[field]);};
  int32_t tones[6];
  for(unsigned t=0;t<6;t++)tones[t]=take(FACTORY_TONE_FIELD+t);
+ // 2.5: a custom track (tone_preset -1) holds the ID of the factory tone of its model that it resembles; one row bit says whether the row has custom
+ // tracks, then six bits mark them. A custom track reads one "differs" bit per tone field (not the model) and the stored value only when it is set.
+ const unsigned custom=raw(1)?raw(6):0;
  for(unsigned field=0;field<160;field++){
   int32_t value;
   const unsigned rel=field-FACTORY_TRACK_FIELD,t=rel/FACTORY_TRACK_FIELDS,k=rel%FACTORY_TRACK_FIELDS;
-  if(field>=FACTORY_TONE_FIELD&&field<FACTORY_TONE_FIELD+6)value=tones[field-FACTORY_TONE_FIELD];
+  if(field>=FACTORY_TONE_FIELD&&field<FACTORY_TONE_FIELD+6)value=(custom>>(field-FACTORY_TONE_FIELD))&1u?-1:tones[field-FACTORY_TONE_FIELD];
   else if(field>=FACTORY_TRACK_FIELD&&t<6&&tones[t]>=0&&((FACTORY_TONE_MASK>>k)&1u)){
+   if(((custom>>t)&1u)&&k&&raw(1))value=take(field);
+   else{
    const TonePreset &a=tone_bank[tones[t]];
    static const uint8_t word[22]={0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,1,2,2,0,2},at[22]={0,7,17,0,0,0,0,0,0,0,0,0,0,0,10,0,0,20,0,10,5,20};
    const uint32_t w=word[k]==0?a.identity:word[k]==1?a.contour:a.colour;
    value=(int32_t)((w>>at[k])&(k==0?31u:k==20?3u:1023u));
+   }
   }else value=take(field);
   memcpy((uint8_t*)&patch+12+field*4,&value,sizeof value);
  }
@@ -773,11 +845,18 @@ static void factory_scene(md_patch &patch,int id) {
     if(pad){e.tides=85;e.tides_rate=850+i*22;patch.motion.wave[i]=1;}
    }
   }
-  for(unsigned i=w.first;i<w.first+w.count;i++){
-   const uint32_t event=rule_events[i];
-   md_step &s=patch.sequence[event&7u].steps[(event>>3)&31u];
-   s={(uint8_t)((event>>8)&127u),(uint8_t)((event>>15)&127u),100,(uint8_t)((event>>22)&127u)};
-   md_step_set_rule(&s,event>>29);
+  {
+   /* 2.5 compact rule events: byte-aligned LSB-first bit stream, see tools/generate_presets.py. */
+   const uint8_t *q=rule_events+w.first;unsigned acc=0,have=0;
+   auto rb=[&](unsigned n){unsigned v=0;for(unsigned k=0;k<n;k++){if(!have){acc=*q++;have=8;}v|=((acc>>(8-have))&1u)<<k;have--;}return v;};
+   unsigned mask[MD_TRACKS];
+   for(unsigned i=0;i<MD_TRACKS;i++)mask[i]=rb(16);
+   for(unsigned i=0;i<MD_TRACKS;i++)for(unsigned st=0;st<16;st++)if((mask[i]>>st)&1u){
+    md_step &s=patch.sequence[i].steps[st];
+    const unsigned note=rb(7),vel=rb(7),gate=rb(1)?rb(7):100u;
+    s={(uint8_t)note,(uint8_t)vel,100,(uint8_t)gate};
+    md_step_set_rule(&s,rb(2));
+   }
   }
  }
  for(const auto &arrangement:factory_journeys)if(arrangement.biome==id){
@@ -1023,6 +1102,9 @@ static void apply(Command e) {
  if(!md_command_allowed(e.c))return;
  if(itinera.active&&e.c==MD_PLAY&&e.v&&e.v!=2)return;
  if(e.c==MD_ITINERA_START){itinera_begin(e.t,e.v);return;}
+ // Global performance targets: the audio owner applies them; no Biome edit.
+ if(e.c==MD_ROOM_HOLD){md_set_room_hold(e.v);return;}
+ if(e.c==MD_SHIMMER2){md_set_shimmer2(e.v);return;}
  if(e.c>=MD_SEQ_COPY&&e.c<=MD_SEQ_MIRROR){sequence_tool(e.c,bound(e.t,0,MD_TRACKS-1),e.v);return;}
  if(e.c==MD_SEQ_EXPRESSION){sequence_expression(e.t,e.v);return;}
  if(e.c==MD_FILL){
@@ -1151,6 +1233,7 @@ static void apply(Command e) {
  case MD_REVERB_SEND:patch.ext[i].reverb_send=bound(v,0,1000);break;
  case MD_DELAY_TIME:patch.delay_ms=bound(v,40,350);break;
  case MD_DELAY_FB:patch.delay_fb=bound(v,0,800);break;
+ case MD_ECHO_WOW:patch.motion.echo_wow=(uint8_t)bound(v,0,100);break;
  case MD_REVERB_TIME:patch.reverb_time=bound(v,0,850);break;
  case MD_FX_LEVEL:patch.fx_level=bound(v,0,1000);break;
  case MD_CLOCK_SOURCE:out_all_off();clock_seen=0;clock_tempo=0;clock_source=bound(v,0,3);fill_state=0;playing=0;record_mode=0;record_note=record_step=-1;clock_pulse=0;clock_age=clock_last=0;clock_interval=0;break;
@@ -1331,6 +1414,12 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
  float effect_return,float echo_target,unsigned maxgrains,bool room_moving,
  const float *room_offset,bool level_on,float &level_gain,float level_step){
  float level_power=0.f;
+ static const float shimmer_levels[4]=SHIMMER_LEVELS,shimmer_feedbacks[4]=SHIMMER_FEEDBACK;const float shimmer_target=ABL(10)?0.f:shimmer_levels[finish_air&3u],shimmer_fb=ABL(10)?0.f:shimmer_feedbacks[finish_air&3u];
+ const unsigned m2=shimmer2_setting;const float level2=m2?SHIMMER2_LEVEL(m2):0.f;
+ const float room_decay_eff=room_decay<.995f-shimmer_fb?room_decay:.995f-shimmer_fb;   /* The shifter is not energy preserving. With static reads, conservative
+  * pitch l2 factor2 and g<=.8 give .985+.8*.008*2=.9978.
+  * Moving reads, quantization and parameter changes are additionally tested. */
+ const float room_damp=ROOM_DAMP(room_decay);   /* 2.5: a long tail is damped less, so it does not turn into a dark hum */
  // Commands are applied between quanta, never inside this sample loop. Read
  // the shared noise target and latch FX activation once per tile; neither is
  // changed by tape/room processing. Keep all sample arithmetic and state
@@ -1351,6 +1440,8 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
  float tile_peak=stats.peak;unsigned tape_writes=0;
  float tile_fx_smooth=fx_smooth;
  float tile_delay_smooth=delay_smooth;
+ const float wow_target=echo_wow_amount(patch.motion.echo_wow);float tile_wow_depth=echo_wow_depth;uint32_t tile_wow_phase=echo_wow_phase;
+ const float hold_target=room_hold_on?1.f:0.f,hold_cap=.995f-shimmer_fb;float tile_hold=room_hold_smooth;
  unsigned tile_echo_head=echo_head;
  float tile_echo_lp=echo_lp;
  float tile_fx_highpass_in=fx_highpass_in;
@@ -1405,7 +1496,13 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
   float delayed=0.f;
   if(!ABL(1)){
   tile_delay_smooth+=(echo_target-tile_delay_smooth)*.00005f;
-  float read=tile_echo_head+16384.0f-tile_delay_smooth;unsigned ri=(unsigned)read;float frac=read-ri;
+  float echo_delay=tile_delay_smooth;
+  if(tile_wow_depth!=0.f||wow_target!=0.f){   /* ECHO-MOTION; off keeps the original arithmetic */
+   tile_wow_depth+=(wow_target-tile_wow_depth)*.0002f;if(wow_target==0.f&&tile_wow_depth<1e-4f)tile_wow_depth=0.f;
+   tile_wow_phase+=ECHO_WOW_INC;echo_delay+=tile_wow_depth*echo_wow_offset(tile_wow_phase);
+   echo_delay=echo_delay<1.f?1.f:echo_delay>16382.f?16382.f:echo_delay;
+  }
+  float read=tile_echo_head+16384.0f-echo_delay;unsigned ri=(unsigned)read;float frac=read-ri;
   delayed=(echo[ri&16383]*(1-frac)+echo[(ri+1)&16383]*frac)/32768.0f;
   tile_echo_lp+=(delayed-tile_echo_lp)*.25f;
   echo[tile_echo_head]=int16_t(clip(delay_send[k]+tile_echo_lp*echo_feedback)*32767);tile_echo_head=(tile_echo_head+1)&16383;
@@ -1416,6 +1513,19 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
   const unsigned *const lens=room_lens;float rv[4]={0.f,0.f,0.f,0.f},sum=0;
   if(!ABL(2)){
   hp=diffuse_room(hp);
+  float dec_now=room_decay_eff,cap_now=hold_cap;
+  if((m2||shimmer2_g>1e-5f)&&(shimmer_target>0.f||shimmer_g>1e-5f||shimmer2_g>1e-5f)){   /* SHIMMER 2 cascade share: the target kind AND a kind that is still fading out count, until it has really gone (the worker reads only its own state) */
+   float f2=SHIMMER2_CASCADE(m2);const float fo=shimmer2_g>1e-5f?SHIMMER2_CASCADE(shimmer2_kind):1.f;if(fo>f2)f2=fo;
+   cap_now=.995f-shimmer_fb*f2;dec_now=room_decay<cap_now?room_decay:cap_now;
+  }
+#ifdef MD_FX_PROBE
+  fx_probe_cap=cap_now;fx_probe_dec=dec_now;
+#endif
+  if(hold_target>0.f||tile_hold>0.f){   /* ROOM HOLD; off keeps the original arithmetic */
+   tile_hold+=(hold_target-tile_hold)*(hold_target>tile_hold?ROOM_HOLD_IN:ROOM_HOLD_OUT);if(hold_target==0.f&&tile_hold<1e-4f)tile_hold=0.f;
+   hp*=1.f-tile_hold;
+   if(cap_now>dec_now)dec_now=dec_now+(cap_now-dec_now)*tile_hold;
+  }
   if(room_moving){
    // K-4: each line read 0..6 samples early, moving slowly and independently
    // (interpolated): the four fixed echoes no longer ring as one metallic
@@ -1423,11 +1533,41 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
    for(unsigned j=0;j<4;j++){
     const float pos=room_head[j]+room_offset[j];const unsigned at=(unsigned)pos;const float f=pos-at;
     const unsigned i0=at>=lens[j]?at-lens[j]:at,i1=i0+1>=lens[j]?0:i0+1;
-    rv[j]=(room[room_base[j]+i0]+(room[room_base[j]+i1]-room[room_base[j]+i0])*f)/32768.0f;room_lp[j]+=(rv[j]-room_lp[j])*.3f;sum+=room_lp[j];
+    rv[j]=(room[room_base[j]+i0]+(room[room_base[j]+i1]-room[room_base[j]+i0])*f)/32768.0f;room_lp[j]+=(rv[j]-room_lp[j])*room_damp;sum+=room_lp[j];
    }
-  }else for(unsigned j=0;j<4;j++){rv[j]=room[room_base[j]+room_head[j]]/32768.0f;room_lp[j]+=(rv[j]-room_lp[j])*.3f;sum+=room_lp[j];}
+  }else for(unsigned j=0;j<4;j++){rv[j]=room[room_base[j]+room_head[j]]/32768.0f;room_lp[j]+=(rv[j]-room_lp[j])*room_damp;sum+=room_lp[j];}
   for(unsigned j=0;j<4;j++)if(fabsf(room_lp[j])<1e-18f)room_lp[j]=0;
-  for(unsigned j=0;j<4;j++){float value=hp*.3f+(sum*.5f-room_lp[j])*room_decay;room[room_base[j]+room_head[j]]=int16_t(clip(value)*32767);if(++room_head[j]>=lens[j])room_head[j]=0;}
+  float shimmer_in=0.f;
+  if(shimmer_target>0.f||shimmer_g>1e-5f||shimmer2_g>1e-5f){
+   shimmer_dirty=true;
+   /* The shifter takes the room's INPUT (an octave copy of what enters the room, no loop) plus a small part of the room's own output (the cascade).
+    * The lines' mean mode loops with gain `decay`, an octave step maps the comb teeth of the lines onto other teeth, so a big share of the output fed back
+    * would latch or self-oscillate with the long tails (measured on the first version: DC of 31000 LSB inside the room after one impulse at AIR 3, hidden by
+    * the output DC blocker). Band limited, DC and the lowest octave taken out. */
+   shimmer_lp+=((hp+shimmer_fb*sum*.25f)-shimmer_lp)*.55f;
+   shimmer_dc+=(shimmer_lp-shimmer_dc)*.012f;   /* about 80 Hz */
+   const float hv=shimmer_lp-shimmer_dc;
+   const float sv=hv>.98f?.98f:(hv<-.98f?-.98f:hv);
+   shimmer_buf[shimmer_w&(shimmer_len-1)]=(int16_t)(sv*32767.f);
+   const unsigned d1=shimmer_d,d2=(shimmer_d+512u)&1023u;
+   const float w1=(float)(d1<512u?d1:1023u-d1)*(1.f/512.f),w2=1.f-w1;
+   const float sh=((float)shimmer_buf[(shimmer_w-d1)&(shimmer_len-1)]*w1+(float)shimmer_buf[(shimmer_w-d2)&(shimmer_len-1)]*w2)*(1.f/32768.f);
+   float sh2=0.f;
+   if(m2||shimmer2_g>1e-5f){   /* SHIMMER 2; off keeps the original arithmetic */
+    if(shimmer2_kind!=m2&&shimmer2_g<=1e-5f){shimmer2_kind=(uint8_t)m2;shimmer2_g=0.f;shimmer2_d=0;}   /* a new kind starts from silence at a defined phase */
+    const unsigned e1=shimmer2_d,e2=(shimmer2_d+1024u)&2047u;
+    const float u1=(float)(e1<1024u?e1:2047u-e1)*(1.f/1024.f),u2=1.f-u1;
+    sh2=(shimmer2_read(e1)*u1+shimmer2_read(e2)*u2)*(1.f/32768.f);
+    shimmer2_d=(shimmer2_d+(shimmer2_kind==1u?2047u:1u))&2047u;
+    shimmer2_g+=((m2&&m2==shimmer2_kind?shimmer_target*level2:0.f)-shimmer2_g)*.0005f;
+    if(shimmer2_g<=1e-5f&&(shimmer_target<=0.f||!(m2&&m2==shimmer2_kind))){shimmer2_g=0.f;shimmer2_kind=0;shimmer2_d=0;}   /* faded out: exactly the zero state, never a rest value below 1e-5 */
+   }
+   shimmer_w++;shimmer_d=(shimmer_d+1023u)&1023u;
+   shimmer_g+=(shimmer_target-shimmer_g)*.0005f;
+   shimmer_in=sh*shimmer_g;if(sh2!=0.f||shimmer2_g>0.f)shimmer_in+=sh2*shimmer2_g;   /* shimmer_g follows shimmer_target (the level of the input copy) */
+  }
+  if(shimmer_dirty&&shimmer_target<=0.f&&shimmer_g<=1e-5f&&shimmer2_g<=1e-5f){for(unsigned q=0;q<shimmer_len;q++)shimmer_buf[q]=0;shimmer_w=shimmer_d=0;shimmer_lp=shimmer_dc=shimmer_g=0.f;shimmer2_g=0.f;shimmer2_kind=0;shimmer2_d=0;shimmer_dirty=false;}   /* AIR went off and the octave has faded: no old samples wait for the next AIR on */
+  for(unsigned j=0;j<4;j++){float value=hp*.3f+(sum*.5f-room_lp[j])*dec_now+shimmer_in;room[room_base[j]+room_head[j]]=int16_t(clip(value)*32767);if(++room_head[j]>=lens[j])room_head[j]=0;}
   }
   tile_fx_smooth+=(effect_return-tile_fx_smooth)*.002f;
   effect[0]=tile_fx_smooth*(delayed*.5f+(rv[0]+rv[2])*.35f);effect[1]=tile_fx_smooth*(delayed*.5f+(rv[1]+rv[3])*.35f);
@@ -1444,6 +1584,7 @@ static MD_HOT_RAM float render_effects(float *lr,unsigned n,const float *send,
  }
  fx_smooth=tile_fx_smooth;
  delay_smooth=tile_delay_smooth;
+ echo_wow_depth=tile_wow_depth;echo_wow_phase=tile_wow_phase;room_hold_smooth=tile_hold;
  echo_head=tile_echo_head;
  echo_lp=tile_echo_lp;
  fx_highpass_in=tile_fx_highpass_in;
@@ -1653,11 +1794,17 @@ static inline bool mix_source_worker_ready(){
 // Opt-in experiment: CPU0 resolves controls in their original order. The job
 // owns one slot until join; only these RNG-free sources can enter this path.
 struct WavetableSource {
- unsigned kind,band,shape; // 0 none; 1 SATIN; 2 SPECTRAL. Indices select immutable tables.
+ unsigned kind,band,shape; // 0 none; 1 SATIN; 2 SPECTRAL; opt-in 3 MELLOW.
  float f2,morph,fade;
  bool blend_low;
 };
 static_assert(sizeof(WavetableSource)==28,"source snapshot has no PCM storage");
+#if defined(MD_MELLOW_SOURCE_PIPELINE)
+// Reuse the 28-byte descriptor: f2=detune, morph=tone, fade=harmonics.
+// CPU0 advances the slow drift once; CPU2 owns only this voice's two phases
+// until join. No shared RNG, scratch buffer or new audio allocation.
+static MD_HOT_RAM void render_mellow_tile(Voice &,float,float,float,float,float *,unsigned);
+#endif
 static struct {uint32_t accepted,completed,serial;} source_mix_counts; // CPU0 only
 static MD_HOT_RAM void render_wavetable_tile(Voice &,float,float,float,
  const float *,const float *,const float *,const float *,bool,float,float *,unsigned);
@@ -1715,9 +1862,14 @@ static bool mix_valid(const MixJob &j){
 #ifdef MD_SOURCE_MIX_PIPELINE
  const auto &s=j.source;
  if(s.kind){
+  #ifdef MD_MELLOW_SOURCE_PIPELINE
+  if(s.kind==3){
+   if(j.track.model!=MD_MELLOW||s.band||s.shape||s.blend_low||s.f2<.99f||s.f2>1.01f)return false;
+  }else
+#endif
   if(s.kind>2||j.track.model!=(s.kind==1?MD_SATIN:MD_SPECTRAL)||s.band>3||s.shape>2)return false;
   if(!stmlib::IsFiniteFloat32(j.f)||j.f<0.f||!stmlib::IsFiniteFloat32(s.f2)||s.f2<0.f||!stmlib::IsFiniteFloat32(s.morph)||!stmlib::IsFiniteFloat32(s.fade)||s.morph<0.f||s.morph>1.f||s.fade<0.f||s.fade>1.f)return false;
-  if(s.blend_low!=(s.band&&s.fade<1.f))return false;
+  if(s.kind<=2&&s.blend_low!=(s.band&&s.fade<1.f))return false;
  }
 #endif
  const void *p[]={j.out,j.aux,j.send,j.delay_send,j.room_send,j.duck};for(auto x:p)if(!mix_span(x,j.n*4,4))return false;
@@ -1734,15 +1886,31 @@ static bool mix_valid(const MixJob &j){
  return true;
 }
 #endif
+#if defined(MD_UNION_POISON_TEST) && defined(MD_ENGINE_UNION)
+/* Host-only ownership proof (ASan): while a mix/source job owns a voice, that voice's engine union (which holds the Cedar line) is poisoned.
+ * Any read or write of those bytes by the job (the stand-in for CPU2) aborts the run. Never compiled for the target. */
+#include <sanitizer/asan_interface.h>
+struct UnionPoison{void *p;explicit UnionPoison(Voice &v):p(&v.engine){ASAN_POISON_MEMORY_REGION(p,sizeof(VoiceEngine));}~UnionPoison(){ASAN_UNPOISON_MEMORY_REGION(p,sizeof(VoiceEngine));}};
+#define MD_UNION_POISON(v) UnionPoison union_poison_guard(v)
+#else
+#define MD_UNION_POISON(v) ((void)0)
+#endif
 static void mix_job_run(void *opaque){
  MixJob &j=*static_cast<MixJob*>(opaque);
+ MD_UNION_POISON(*j.voice);
 #ifdef MD_SOURCE_MIX_PIPELINE
  if(j.source.kind){
   const auto &s=j.source;
-  const float (*table)[4][257]=s.kind==2?spectral_table:satin_table;
+#ifdef MD_MELLOW_SOURCE_PIPELINE
+  if(s.kind==3)md_far(&render_mellow_tile)(*j.voice,j.f,s.f2,s.morph,s.fade,j.out,j.n);
+  else
+#endif
+  {
+  const float (*table)[4][129]=s.kind==2?spectral_table:satin_table;
   const float *ha=table[s.band][s.shape],*hb=table[s.band][s.shape+1];
   const float *la=s.blend_low?table[s.band-1][s.shape]:ha,*lb=s.blend_low?table[s.band-1][s.shape+1]:hb;
   md_far(&render_wavetable_tile)(*j.voice,j.f,s.f2,s.morph,ha,hb,la,lb,s.blend_low,s.fade,j.out,j.n);
+  }
  }
 #endif
  md_far(&mix_voice)(*j.voice,j.track,j.index,j.n,j.out,j.aux,j.lr,j.send,
@@ -1768,6 +1936,28 @@ static void mix_job_serial(MixJob &j){if(j.source.kind)source_mix_counts.serial+
 #define mix_job_serial(j) mix_job_run(&(j))
 #endif
 #endif
+#ifdef MD_MELLOW_SOURCE_PIPELINE
+#if !defined(MD_SOURCE_MIX_PIPELINE)
+#error "Mellow source jobs require the ordered source/mix pipeline"
+#endif
+static MD_HOT_RAM void render_mellow_tile(Voice &v,float f,float detune,float tone,float harm,float *out,unsigned n){
+    float h5=.04f*partial_gain(f*5),h3=partial_gain(f*3)/9,h2=.20f*harm*partial_gain(f*2);
+    for(unsigned k=0;k<n;k++){
+     v.sub_phase+=f;if(v.sub_phase>=1)v.sub_phase-=1;
+     v.mellow_phase+=f*detune;if(v.mellow_phase>=1)v.mellow_phase-=1;
+     float a=plaits::Sine(v.sub_phase),b=plaits::Sine(v.mellow_phase);
+     float tri=plaits::Sine(v.sub_phase*5)*h5-plaits::Sine(v.sub_phase*3)*h3;
+     out[k]=.34f*(a+b)+tone*.8f*tri+h2*plaits::Sine(v.sub_phase*2);
+    }
+}
+#endif
+/* 2.5: the Satin/Spectral rows are stored as points 0..128 of their 257-point cycle (flash, tools/generate_satin.py). The full row is exactly odd-symmetric:
+ * point i (129..255) is -(point 256-i) and point 256 is point 0, bit for bit (checked by the generator). Points at and at+1 of the full row, for at in 0..255. */
+static inline void wt_pair(const float *r,int at,float &a,float &b){
+ if(at<128){a=r[at];b=r[at+1];}
+ else if(at==128){a=r[128];b=-r[127];}
+ else{a=-r[256-at];b=at<255?-r[255-at]:r[0];}
+}
 // Same two-oscillator wavetable sample loop; only instruction placement changes.
 // Its tables remain in flash and no additional synthesis buffer is allocated.
 static MD_HOT_RAM void render_wavetable_tile(Voice &v,float f,float f2,float morph,
@@ -1779,9 +1969,10 @@ static MD_HOT_RAM void render_wavetable_tile(Voice &v,float f,float f2,float mor
      float sum=0;float phases[2]={v.sub_phase,v.mellow_phase};
      for(int osc=0;osc<2;osc++){
       float index=phases[osc]*256;int at=(int)index;float frac=index-at;
-      float x=ha[at]+(ha[at+1]-ha[at])*frac,y=hb[at]+(hb[at+1]-hb[at])*frac;
+      float ha0,ha1,hb0,hb1;wt_pair(ha,at,ha0,ha1);wt_pair(hb,at,hb0,hb1);
+      float x=ha0+(ha1-ha0)*frac,y=hb0+(hb1-hb0)*frac;
       float wave=x+(y-x)*morph;
-      if(blend_low){x=la[at]+(la[at+1]-la[at])*frac;y=lb[at]+(lb[at+1]-lb[at])*frac;float low=x+(y-x)*morph;wave=low+(wave-low)*fade;}
+      if(blend_low){float la0,la1,lb0,lb1;wt_pair(la,at,la0,la1);wt_pair(lb,at,lb0,lb1);x=la0+(la1-la0)*frac;y=lb0+(lb1-lb0)*frac;float low=x+(y-x)*morph;wave=low+(wave-low)*fade;}
       sum+=wave;
      }
      float fundamental=plaits::Sine(v.sub_phase);
@@ -1879,12 +2070,13 @@ static MD_HOT_RAM void finish_stages(float *lr,unsigned n,float trim_target){
    if(step==0.f&&g<=1.f){
     if(g!=1.f)for(unsigned k=0;k<2*n;k++)lr[k]*=g;
    }else if(step==0.f){
-    /* a steady raise: one multiply and two compares per sample (the library min/max calls cost far more on the device) */
-    for(unsigned k=0;k<2*n;k++){float l=lr[k]*g;l=l>1.f?1.f:(l>=-1.f?l:-1.f);lr[k]=l;}
+    /* 2.5: reuse the existing C1 knee at .8; no flat digital tops for hot edits.
+     * Below .8 this is the exact gain multiply. This is saturation, not a true-peak limiter. */
+    for(unsigned k=0;k<2*n;k++)lr[k]=clip(lr[k]*g);
    }else{
     for(unsigned k=0;k<n;k++){
      g+=step;float l=lr[2*k]*g,r=lr[2*k+1]*g;
-     if(g>1.f){l=fminf(1.f,fmaxf(-1.f,l));r=fminf(1.f,fmaxf(-1.f,r));}
+     if(g>1.f){l=clip(l);r=clip(r);}
      lr[2*k]=l;lr[2*k+1]=r;
     }
    }
@@ -1919,6 +2111,325 @@ extern "C" MD_HOT_RAM float md_audio_output24(int32_t *pcm,const float *audio,
  }
  return gain;
 }
+#ifdef MD_CPU2_FX
+/* ===== CPU2 FX prototype (host experiment; see CPU2-FX-Prototyp README) =====================================================
+ * render_effects split into three passes over one quantum; every state keeps its original sample order, so the audio is
+ * bit-identical to the serial function:
+ *   fx_grain_tile      CPU0   grain scheduling, grains, tape write, shared noise() RNG  -> raw wet L/R   (pipeline_aux[0/1])
+ *   fx_echo_room_tile  CPU2   echo, Schroeder diffusion, room, shimmer, return smoothing -> effect L/R   (pipeline_out[0/1])
+ *   fx_final_tile      CPU0   effect + dry + wet*smooth[3]*1.7*duck, level gain, DC blocker, clip, peak
+ * The echo/room/shimmer states are touched only by pass 2 (CPU0 never reads them while a job is out); the tape/grain/RNG states only by
+ * pass 1. No new audio buffer: the two pipeline slots are free once the last voice job has been joined. */
+struct FxJob {
+ uint32_t magic;unsigned n;
+ float *eff_l,*eff_r;const float *delay_send,*room_send;
+ float echo_feedback,room_decay_eff,room_damp,effect_return,echo_target,shimmer_target,shimmer_fb,room_offset[4],echo_wow,room_hold,room_hold_decay,shimmer2_level,room_decay;
+ unsigned shimmer2_mode; // decay/damp precomputed on CPU0: the worker calls no library function (fminf)
+ bool room_moving,process_fx;
+#ifdef MD_MIX_DEVICE
+ uint32_t check;
+#endif
+};
+static constexpr uint32_t fx_magic=0x3158464du; // "MFX1"
+#ifdef MD_MIX_DEVICE
+static inline unsigned fx_min_frames(){return md_mix_min_frames;}
+#else
+static inline unsigned fx_min_frames(){return 32u;}
+#endif
+static struct {uint32_t accepted,completed,serial_small,serial_refused,serial_idle;} fx_counts; // CPU0 only
+
+static MD_HOT_RAM void fx_grain_tile(unsigned n,const float *send,float grainrate,float fb,float grain_size,float grain_pos,
+ bool source_active,unsigned maxgrains,float *wet_l,float *wet_r){
+#if defined(MD_FX_NEGATIVE) && MD_FX_NEGATIVE==4
+ {volatile float peek=echo_lp;(void)peek;}   /* negative control: CPU0 reads an FX-owned state while the job runs */
+#endif
+ const float noise_target=source_active?unit(patch.grain_noise):0.f;
+ const bool tape_frozen=patch.freeze;
+ unsigned tape_writes=0;
+ float tile_feedback_lp=feedback_lp;
+ float tile_grain_noise_smooth=grain_noise_smooth;
+ float tile_grain_noise_lp=grain_noise_lp;
+ for(unsigned k=0;k<n;k++){
+  float wet[2]={};
+  if(!grainclock){
+   unsigned active=0;int slot=-1;
+   for(unsigned j=0;j<4;j++){if(grains[j].life&&grains[j].age<grains[j].life)active++;else if(slot<0)slot=(int)j;}
+   grainclock=32;
+   if(slot>=0&&active<maxgrains){
+    unsigned life=2205+(unsigned)(grain_size*11025);
+    float travel=((tape_frozen?0.0f:1.0f)-grainrate)*life;
+    float lo=260+fmaxf(0.0f,-travel),hi=(float)tape_valid-260-fmaxf(0.0f,travel);
+    if(hi>lo){
+     Grain &g=grains[slot];g.life=life;g.age=0;g.phase=0;g.inc=1.0f/life;
+     float delay=lo+grain_pos*(hi-lo);
+     delay=fminf(hi,fmaxf(lo,delay+noise()*250));
+     g.pos=(float)writehead-delay;while(g.pos<0)g.pos+=GN;
+     g.pan=.5f+noise()*.4f;g.rate=grainrate;g.gain=2.0f/maxgrains;
+     grainclock=(life+maxgrains-1)/maxgrains;
+    }
+   }
+  }
+  --grainclock;
+  for(unsigned j=0;j<(ABL(0)?0u:4u);j++){Grain &g=grains[j];if(!g.life||g.age>=g.life)continue;
+   float distance=(float)writehead-g.pos;if(distance<0)distance+=GN;
+   const float room=(float)tape_valid-distance;
+   float edge=distance<room?distance:room;edge=edge>0.0f?edge:0.0f;edge*=(1.0f/256);edge=edge<1.0f?edge:1.0f;
+   float x=tape_read_ring(g.pos),w=plaits::Sine(g.phase*.5f);w=w*w*g.gain*edge;
+   wet[0]+=x*w*(1-g.pan);wet[1]+=x*w*g.pan;
+   g.pos+=g.rate;if(g.pos>=GN)g.pos-=GN;if(g.pos<0)g.pos+=GN;
+   g.age++;g.phase=g.age*g.inc;
+  }
+  float w=(wet[0]+wet[1])*.5f;tile_feedback_lp+=(w-tile_feedback_lp)*.65f;
+  tile_grain_noise_smooth+=(noise_target-tile_grain_noise_smooth)*.0005f;
+  float air=0;if(tile_grain_noise_smooth>.00001f){tile_grain_noise_lp+=(noise()-tile_grain_noise_lp)*.06f;air=tile_grain_noise_lp*tile_grain_noise_smooth*.08f;}
+  if(!tape_frozen){float input=clip(send[k]+tile_feedback_lp*fb+air);
+   tape[writehead]=int16_t(input*32767);writehead=(writehead+1)&GM;if(tape_valid<GN)tape_valid++;++tape_writes;
+  }
+  wet_l[k]=wet[0];wet_r[k]=wet[1];
+ }
+ feedback_lp=tile_feedback_lp;
+ grain_noise_smooth=tile_grain_noise_smooth;
+ grain_noise_lp=tile_grain_noise_lp;
+ if(fabsf(feedback_lp)<1e-18f)feedback_lp=0;
+ if(fabsf(grain_noise_lp)<1e-18f)grain_noise_lp=0;
+ if(fabsf(grain_noise_smooth)<1e-18f)grain_noise_smooth=0;
+ stats.grain_writes+=tape_writes;
+}
+
+/* Echo + room + shimmer. Reads nothing but the job and its own states; writes effect L/R. With process_fx false it only
+ * zeroes the effect and applies the original end-of-tile denormal flush (the original did that even with the FX idle). */
+static MD_HOT_RAM void fx_echo_room_tile(const FxJob &j){
+ const unsigned n=j.n;float *const eff_l=j.eff_l,*const eff_r=j.eff_r;
+ const float *const delay_send=j.delay_send,*const room_send=j.room_send;
+#if defined(MD_FX_NEGATIVE) && MD_FX_NEGATIVE==2
+ const float shimmer_fb=0.f;   /* negative control: the cascade share is ignored */
+#else
+ const float shimmer_fb=j.shimmer_fb;
+#endif
+ const unsigned m2=j.shimmer2_mode;const float level2=j.shimmer2_level;
+ const float shimmer_target=j.shimmer_target,echo_feedback=j.echo_feedback,effect_return=j.effect_return,echo_target=j.echo_target;
+ const float room_decay_eff=j.room_decay_eff,room_damp=j.room_damp,room_decay=j.room_decay;
+ const bool room_moving=j.room_moving;const float *const room_offset=j.room_offset;
+ float tile_fx_smooth=fx_smooth;
+ float tile_delay_smooth=delay_smooth;
+ const float wow_target=j.echo_wow;float tile_wow_depth=echo_wow_depth;uint32_t tile_wow_phase=echo_wow_phase;
+ const float hold_target=j.room_hold,hold_cap=j.room_hold_decay;float tile_hold=room_hold_smooth;
+ unsigned tile_echo_head=echo_head;
+ float tile_echo_lp=echo_lp;
+ float tile_fx_highpass_in=fx_highpass_in;
+ float tile_fx_highpass_out=fx_highpass_out;
+ if(!j.process_fx){for(unsigned k=0;k<n;k++){eff_l[k]=0.f;eff_r[k]=0.f;}}
+ else for(unsigned k=0;k<n;k++){
+  float effect[2]={};
+  float delayed=0.f;
+  if(!ABL(1)){
+  tile_delay_smooth+=(echo_target-tile_delay_smooth)*.00005f;
+  float echo_delay=tile_delay_smooth;
+  if(tile_wow_depth!=0.f||wow_target!=0.f){   /* ECHO-MOTION; off keeps the original arithmetic */
+   tile_wow_depth+=(wow_target-tile_wow_depth)*.0002f;if(wow_target==0.f&&tile_wow_depth<1e-4f)tile_wow_depth=0.f;
+   tile_wow_phase+=ECHO_WOW_INC;echo_delay+=tile_wow_depth*echo_wow_offset(tile_wow_phase);
+   echo_delay=echo_delay<1.f?1.f:echo_delay>16382.f?16382.f:echo_delay;
+  }
+  float read=tile_echo_head+16384.0f-echo_delay;unsigned ri=(unsigned)read;float frac=read-ri;
+  delayed=(echo[ri&16383]*(1-frac)+echo[(ri+1)&16383]*frac)/32768.0f;
+  tile_echo_lp+=(delayed-tile_echo_lp)*.25f;
+  echo[tile_echo_head]=int16_t(clip(delay_send[k]+tile_echo_lp*echo_feedback)*32767);tile_echo_head=(tile_echo_head+1)&16383;
+  }
+  float room_input=room_send[k];float hp=room_input-tile_fx_highpass_in+.985f*tile_fx_highpass_out;tile_fx_highpass_in=room_input;tile_fx_highpass_out=hp;
+  const unsigned *const lens=room_lens;float rv[4]={0.f,0.f,0.f,0.f},sum=0;
+  if(!ABL(2)){
+  hp=diffuse_room(hp);
+  float dec_now=room_decay_eff,cap_now=hold_cap;
+  if((m2||shimmer2_g>1e-5f)&&(shimmer_target>0.f||shimmer_g>1e-5f||shimmer2_g>1e-5f)){   /* SHIMMER 2 cascade share: the target kind AND a kind that is still fading out count, until it has really gone (the worker reads only its own state) */
+   float f2=SHIMMER2_CASCADE(m2);const float fo=shimmer2_g>1e-5f?SHIMMER2_CASCADE(shimmer2_kind):1.f;if(fo>f2)f2=fo;
+   cap_now=.995f-shimmer_fb*f2;dec_now=room_decay<cap_now?room_decay:cap_now;
+  }
+#ifdef MD_FX_PROBE
+  fx_probe_cap=cap_now;fx_probe_dec=dec_now;
+#endif
+  if(hold_target>0.f||tile_hold>0.f){   /* ROOM HOLD; off keeps the original arithmetic */
+   tile_hold+=(hold_target-tile_hold)*(hold_target>tile_hold?ROOM_HOLD_IN:ROOM_HOLD_OUT);if(hold_target==0.f&&tile_hold<1e-4f)tile_hold=0.f;
+   hp*=1.f-tile_hold;
+   if(cap_now>dec_now)dec_now=dec_now+(cap_now-dec_now)*tile_hold;
+  }
+  if(room_moving){
+   for(unsigned q=0;q<4;q++){
+    const float pos=room_head[q]+room_offset[q];const unsigned at=(unsigned)pos;const float f=pos-at;
+    const unsigned i0=at>=lens[q]?at-lens[q]:at,i1=i0+1>=lens[q]?0:i0+1;
+    rv[q]=(room[room_base[q]+i0]+(room[room_base[q]+i1]-room[room_base[q]+i0])*f)/32768.0f;room_lp[q]+=(rv[q]-room_lp[q])*room_damp;sum+=room_lp[q];
+   }
+  }else for(unsigned q=0;q<4;q++){rv[q]=room[room_base[q]+room_head[q]]/32768.0f;room_lp[q]+=(rv[q]-room_lp[q])*room_damp;sum+=room_lp[q];}
+  for(unsigned q=0;q<4;q++)if(fabsf(room_lp[q])<1e-18f)room_lp[q]=0;
+  float shimmer_in=0.f;
+  if(shimmer_target>0.f||shimmer_g>1e-5f||shimmer2_g>1e-5f){
+   shimmer_dirty=true;
+   shimmer_lp+=((hp+shimmer_fb*sum*.25f)-shimmer_lp)*.55f;
+   shimmer_dc+=(shimmer_lp-shimmer_dc)*.012f;
+   const float hv=shimmer_lp-shimmer_dc;
+   const float sv=hv>.98f?.98f:(hv<-.98f?-.98f:hv);
+   shimmer_buf[shimmer_w&(shimmer_len-1)]=(int16_t)(sv*32767.f);
+   const unsigned d1=shimmer_d,d2=(shimmer_d+512u)&1023u;
+   const float w1=(float)(d1<512u?d1:1023u-d1)*(1.f/512.f),w2=1.f-w1;
+   const float sh=((float)shimmer_buf[(shimmer_w-d1)&(shimmer_len-1)]*w1+(float)shimmer_buf[(shimmer_w-d2)&(shimmer_len-1)]*w2)*(1.f/32768.f);
+   float sh2=0.f;
+   if(m2||shimmer2_g>1e-5f){   /* SHIMMER 2; off keeps the original arithmetic */
+    if(shimmer2_kind!=m2&&shimmer2_g<=1e-5f){shimmer2_kind=(uint8_t)m2;shimmer2_g=0.f;shimmer2_d=0;}   /* a new kind starts from silence at a defined phase */
+    const unsigned e1=shimmer2_d,e2=(shimmer2_d+1024u)&2047u;
+    const float u1=(float)(e1<1024u?e1:2047u-e1)*(1.f/1024.f),u2=1.f-u1;
+    sh2=(shimmer2_read(e1)*u1+shimmer2_read(e2)*u2)*(1.f/32768.f);
+    shimmer2_d=(shimmer2_d+(shimmer2_kind==1u?2047u:1u))&2047u;
+    shimmer2_g+=((m2&&m2==shimmer2_kind?shimmer_target*level2:0.f)-shimmer2_g)*.0005f;
+    if(shimmer2_g<=1e-5f&&(shimmer_target<=0.f||!(m2&&m2==shimmer2_kind))){shimmer2_g=0.f;shimmer2_kind=0;shimmer2_d=0;}   /* faded out: exactly the zero state, never a rest value below 1e-5 */
+   }
+   shimmer_w++;shimmer_d=(shimmer_d+1023u)&1023u;
+   shimmer_g+=(shimmer_target-shimmer_g)*.0005f;
+   shimmer_in=sh*shimmer_g;if(sh2!=0.f||shimmer2_g>0.f)shimmer_in+=sh2*shimmer2_g;
+  }
+  if(shimmer_dirty&&shimmer_target<=0.f&&shimmer_g<=1e-5f&&shimmer2_g<=1e-5f){for(unsigned q=0;q<shimmer_len;q++)shimmer_buf[q]=0;shimmer_w=shimmer_d=0;shimmer_lp=shimmer_dc=shimmer_g=0.f;shimmer2_g=0.f;shimmer2_kind=0;shimmer2_d=0;shimmer_dirty=false;}
+  for(unsigned q=0;q<4;q++){float value=hp*.3f+(sum*.5f-room_lp[q])*dec_now+shimmer_in;room[room_base[q]+room_head[q]]=int16_t(clip(value)*32767);if(++room_head[q]>=lens[q])room_head[q]=0;}
+  }
+  tile_fx_smooth+=(effect_return-tile_fx_smooth)*.002f;
+  effect[0]=tile_fx_smooth*(delayed*.5f+(rv[0]+rv[2])*.35f);effect[1]=tile_fx_smooth*(delayed*.5f+(rv[1]+rv[3])*.35f);
+  eff_l[k]=effect[0];eff_r[k]=effect[1];
+ }
+ fx_smooth=tile_fx_smooth;
+ delay_smooth=tile_delay_smooth;
+ echo_wow_depth=tile_wow_depth;echo_wow_phase=tile_wow_phase;room_hold_smooth=tile_hold;
+ echo_head=tile_echo_head;
+ echo_lp=tile_echo_lp;
+ fx_highpass_in=tile_fx_highpass_in;
+ fx_highpass_out=tile_fx_highpass_out;
+ if(fabsf(echo_lp)<1e-18f)echo_lp=0;
+ if(fabsf(fx_highpass_in)<1e-18f)fx_highpass_in=0;
+ if(fabsf(fx_highpass_out)<1e-18f)fx_highpass_out=0;
+#if defined(MD_FX_NEGATIVE) && MD_FX_NEGATIVE==3
+ grainclock++;   /* negative control: the FX tile writes grain state */
+#endif
+}
+
+static MD_HOT_RAM float fx_final_tile(float *lr,unsigned n,const float *eff_l,const float *eff_r,const float *wet_l,const float *wet_r,
+ const float *duck,bool level_on,float &level_gain,float level_step){
+ float level_power=0.f;float tile_peak=stats.peak;
+ for(unsigned k=0;k<n;k++){
+  const float effect[2]={eff_l[k],eff_r[k]},wet[2]={wet_l[k],wet_r[k]};
+  for(unsigned c=0;c<2;c++) {
+#if defined(MD_FX_NEGATIVE) && MD_FX_NEGATIVE==1
+   float x=lr[2*k+c]+(effect[c]+wet[c]*smooth[3]*1.7f*duck[k]);   /* negative control: other association order */
+#else
+   float x=effect[c]+lr[2*k+c]+wet[c]*smooth[3]*1.7f*duck[k];
+#endif
+   if(level_on){level_power+=x*x;x*=level_gain;}
+   float y=x-dcx[c]+.9997f*dcy[c];dcx[c]=x;dcy[c]=y;
+   if(fabsf(dcx[c])<1e-18f)dcx[c]=0;if(fabsf(dcy[c])<1e-18f)dcy[c]=0;
+   x=clip(y*1.9f);lr[2*k+c]=x;
+   if(fabsf(x)>tile_peak)tile_peak=fabsf(x);
+  }
+  if(level_on)level_gain+=level_step;
+ }
+ stats.peak=tile_peak;
+ return level_power;
+}
+
+#ifdef MD_MIX_DEVICE
+static uint32_t fx_check(const FxJob &j){
+ uint32_t h=2166136261u;
+ h=mix_word(h,j.magic);h=mix_word(h,j.n);h=mix_word(h,j.room_moving);h=mix_word(h,j.process_fx);
+ const uintptr_t p[]={(uintptr_t)j.eff_l,(uintptr_t)j.eff_r,(uintptr_t)j.delay_send,(uintptr_t)j.room_send};
+ for(auto x:p){h=mix_word(h,(uint32_t)x);
+#if UINTPTR_MAX > UINT32_MAX
+  h=mix_word(h,(uint32_t)(x>>32));
+#endif
+ }
+ const float f[]={j.echo_feedback,j.room_decay_eff,j.room_damp,j.effect_return,j.echo_target,j.shimmer_target,j.shimmer_fb,j.room_hold,j.room_hold_decay,j.room_decay,j.shimmer2_level,(float)j.shimmer2_mode,j.room_offset[0],j.room_offset[1],j.room_offset[2],j.room_offset[3],j.echo_wow};
+ for(auto x:f){uint32_t b;memcpy(&b,&x,4);h=mix_word(h,b);}
+ return h;
+}
+static bool fx_in(float v,float lo,float hi){return stmlib::IsFiniteFloat32(v)&&v>=lo&&v<=hi;}
+static bool fx_disjoint(const void *a,unsigned alen,const void *b,unsigned blen){const uintptr_t x=(uintptr_t)a,y=(uintptr_t)b;return x+alen<=y||y+blen<=x;}   // separate lengths: [a,a+alen) and [b,b+blen)
+static bool fx_valid(const FxJob &j){
+ if(j.magic!=fx_magic||!j.process_fx||j.n<32||j.n>Q||j.check!=fx_check(j))return false;   // n>=32: shorter quanta never leave CPU0
+ const void *p[]={j.eff_l,j.eff_r,j.delay_send,j.room_send};for(auto x:p)if(!mix_span(x,j.n*4,4))return false;
+ const unsigned bytes=j.n*4;
+ // The two outputs overlap neither each other nor any input nor the descriptor. The only permitted alias is delay_send==room_send (both read-only).
+ if(!fx_disjoint(j.eff_l,bytes,j.eff_r,bytes)||!fx_disjoint(j.eff_l,bytes,j.delay_send,bytes)||!fx_disjoint(j.eff_l,bytes,j.room_send,bytes)||!fx_disjoint(j.eff_r,bytes,j.delay_send,bytes)||!fx_disjoint(j.eff_r,bytes,j.room_send,bytes))return false;
+ if(!(j.delay_send==j.room_send||fx_disjoint(j.delay_send,bytes,j.room_send,bytes)))return false;   // no partial overlap of the inputs either
+ for(auto x:p)if(!fx_disjoint(x,bytes,&j,(unsigned)sizeof j))return false;   // buffer (n*4 bytes) against the descriptor (sizeof FxJob bytes)
+ if(!fx_in(j.echo_feedback,0.f,1.f)||!fx_in(j.room_decay_eff,0.f,1.f)||!fx_in(j.room_damp,0.f,1.f)||!fx_in(j.effect_return,0.f,2.f)||!fx_in(j.echo_target,0.f,16382.f)||!fx_in(j.shimmer_target,0.f,1.f)||!fx_in(j.shimmer_fb,0.f,.01f)||j.shimmer2_mode>2||!fx_in(j.shimmer2_level,0.f,.8f))return false;
+ for(unsigned q=0;q<4;q++)if(!fx_in(j.room_offset[q],0.f,6.f))return false;
+ if(!fx_in(j.echo_wow,0.f,ECHO_WOW_MAX)||!fx_in(j.room_hold,0.f,1.f)||!fx_in(j.room_hold_decay,.9f,1.f)||!fx_in(j.room_decay,0.f,1.f))return false;
+ return true;
+}
+#endif
+static void fx_job_run(void *opaque){md_far(&fx_echo_room_tile)(*static_cast<const FxJob*>(opaque));}
+
+#ifdef MD_FX_OWNERSHIP_TEST
+/* Host-only T2a: SERIAL tile-ownership proof. Around each tile, every state the tile must not touch is overwritten with a loud pattern (0x5a bytes: floats ~1e16,
+ * huge indices). A tile that READS foreign state then changes its output/own state (caught by the parity hash against the serial reference); a tile that WRITES
+ * foreign state leaves a different byte behind (caught here). Never compiled for the target; meaningless with a real second thread. */
+struct FxOwnRegion{void *p;size_t n;};
+struct FxOwnGuard{
+ enum{kMax=64,kMaxBytes=1<<20};FxOwnRegion r[kMax];unsigned count=0;unsigned char *save;size_t used=0;
+ static unsigned char *buffer(){static unsigned char b[kMaxBytes];return b;}
+ void add(void *p,size_t n){assert(count<kMax&&used+n<=kMaxBytes);r[count++]={p,n};memcpy(buffer()+used,p,n);used+=n;memset(p,0x5a,n);}
+ ~FxOwnGuard(){
+  size_t off=0;for(unsigned i=0;i<count;i++){const unsigned char *b=(const unsigned char*)r[i].p;for(size_t k=0;k<r[i].n;k++)if(b[k]!=0x5a){fprintf(stderr,"FX OWNERSHIP VIOLATION: region %u byte %zu written\n",i,k);abort();}
+   memcpy(r[i].p,buffer()+off,r[i].n);off+=r[i].n;}
+ }
+};
+#define FX_OWN_ADD(g,x) (g).add(&(x),sizeof(x))
+static void fx_own_grain_side(FxOwnGuard &g){FX_OWN_ADD(g,tape);FX_OWN_ADD(g,grains);FX_OWN_ADD(g,writehead);FX_OWN_ADD(g,grainclock);FX_OWN_ADD(g,tape_valid);FX_OWN_ADD(g,feedback_lp);FX_OWN_ADD(g,grain_noise_smooth);FX_OWN_ADD(g,grain_noise_lp);FX_OWN_ADD(g,rng);FX_OWN_ADD(g,stats.grain_writes);}
+static void fx_own_fx_side(FxOwnGuard &g){FX_OWN_ADD(g,echo);FX_OWN_ADD(g,echo_head);FX_OWN_ADD(g,delay_smooth);FX_OWN_ADD(g,echo_wow_depth);FX_OWN_ADD(g,room_hold_smooth);FX_OWN_ADD(g,echo_wow_phase);FX_OWN_ADD(g,echo_lp);FX_OWN_ADD(g,fx_highpass_in);FX_OWN_ADD(g,fx_highpass_out);FX_OWN_ADD(g,fx_smooth);FX_OWN_ADD(g,room);FX_OWN_ADD(g,room_head);FX_OWN_ADD(g,room_lp);FX_OWN_ADD(g,room_diffusion);FX_OWN_ADD(g,diffusion_head);FX_OWN_ADD(g,shimmer_buf);FX_OWN_ADD(g,shimmer_w);FX_OWN_ADD(g,shimmer_d);FX_OWN_ADD(g,shimmer_lp);FX_OWN_ADD(g,shimmer_dc);FX_OWN_ADD(g,shimmer_g);FX_OWN_ADD(g,shimmer_dirty);FX_OWN_ADD(g,shimmer2_d);FX_OWN_ADD(g,shimmer2_g);FX_OWN_ADD(g,shimmer2_kind);}
+static void fx_own_final_side(FxOwnGuard &g){FX_OWN_ADD(g,smooth);FX_OWN_ADD(g,dcx);FX_OWN_ADD(g,dcy);FX_OWN_ADD(g,stats.peak);}
+#define FX_OWN_FX_TILE(stmt) {FxOwnGuard g_;fx_own_grain_side(g_);fx_own_final_side(g_);stmt;}
+#define FX_OWN_GRAIN_TILE(stmt) {FxOwnGuard g_;fx_own_fx_side(g_);fx_own_final_side(g_);stmt;}
+#define FX_OWN_FINAL_TILE(expr) [&]()->float{FxOwnGuard g_;fx_own_fx_side(g_);fx_own_grain_side(g_);return expr;}()
+#else
+#define FX_OWN_FX_TILE(stmt) stmt
+#define FX_OWN_GRAIN_TILE(stmt) stmt
+#define FX_OWN_FINAL_TILE(expr) (expr)
+#endif
+/* One quantum of the effect stage. ok=false: an ACCEPTED job failed its bounded join -> the caller leaves the quantum (fail-stop, md_mix_device_recover
+ * clears every FX/tape state). The FX pass is never repeated after an accepted job; a refused submit (never accepted) runs it once, here. */
+static float fx_stage(float *lr,unsigned n,const float *send,const float *delay_send,const float *room_send,const float *duck,
+ float *eff_l,float *eff_r,float *wet_l,float *wet_r,
+ float grainrate,float fb,float grain_size,float grain_pos,bool source_active,float echo_feedback,float room_decay,
+ float effect_return,float echo_target,unsigned maxgrains,bool room_moving,const float *room_offset,
+ bool level_on,float &level_gain,float level_step,bool &ok){
+ static const float shimmer_levels[4]=SHIMMER_LEVELS,shimmer_feedbacks[4]=SHIMMER_FEEDBACK;
+ ok=true;
+ FxJob job={};
+ job.magic=fx_magic;job.n=n;job.eff_l=eff_l;job.eff_r=eff_r;job.delay_send=delay_send;job.room_send=room_send;
+ job.echo_feedback=echo_feedback;job.effect_return=effect_return;job.echo_target=echo_target;
+ job.shimmer_target=ABL(10)?0.f:shimmer_levels[finish_air&3u];job.shimmer_fb=ABL(10)?0.f:shimmer_feedbacks[finish_air&3u];
+ job.shimmer2_mode=shimmer2_setting;job.shimmer2_level=shimmer2_setting?SHIMMER2_LEVEL(shimmer2_setting):0.f;job.room_decay=room_decay;job.room_decay_eff=room_decay<.995f-job.shimmer_fb?room_decay:.995f-job.shimmer_fb;   /* the worker adds the Shimmer 2 cascade share from its own state, per sample */job.room_damp=ROOM_DAMP(room_decay);
+ for(unsigned q=0;q<4;q++)job.room_offset[q]=room_moving?room_offset[q]:0.f;
+ job.room_moving=room_moving;job.echo_wow=echo_wow_amount(patch.motion.echo_wow);job.room_hold=room_hold_on?1.f:0.f;job.room_hold_decay=.995f-job.shimmer_fb;
+ if(n){
+#if defined(MD_PORT_PERFORMANCE)
+  if(effect_return>0.f)fx_active=true;
+#else
+  if(patch.fx_level)fx_active=true;
+#endif
+ }
+ job.process_fx=fx_active;
+ bool offloaded=false;
+ if(!job.process_fx)fx_counts.serial_idle++;
+ else if(n<fx_min_frames())fx_counts.serial_small++;
+ else{
+#ifdef MD_MIX_DEVICE
+  if(md_mix_worker_available_device()){job.check=fx_check(job);offloaded=md_fx_worker_submit_device(&job)!=0;}
+#else
+  offloaded=md_mix_worker_submit(&fx_job_run,&job)!=0;
+#endif
+  if(offloaded)fx_counts.accepted++;else fx_counts.serial_refused++;
+ }
+ if(!offloaded)FX_OWN_FX_TILE(md_far(&fx_echo_room_tile)(job)); // never accepted (or nothing to offload): exactly one execution, on this core
+ FX_OWN_GRAIN_TILE(md_far(&fx_grain_tile)(n,send,grainrate,fb,grain_size,grain_pos,source_active,maxgrains,wet_l,wet_r));
+ if(offloaded){if(!md_mix_join()){ok=false;return 0.f;}fx_counts.completed++;}
+ return FX_OWN_FINAL_TILE(md_far(&fx_final_tile)(lr,n,eff_l,eff_r,wet_l,wet_r,duck,level_on,level_gain,level_step));
+}
+extern "C" void md_fx_stats(uint32_t out[5]){out[0]=fx_counts.accepted;out[1]=fx_counts.completed;out[2]=fx_counts.serial_small;out[3]=fx_counts.serial_refused;out[4]=fx_counts.serial_idle;}
+#endif
 #undef MD_HOT_RAM
 #ifdef MD_PROFILE
 static void prof_quanta_inc(unsigned n){prof.quanta++;prof.frames+=n;}
@@ -2270,7 +2781,7 @@ static void quantum(float *lr,unsigned n
     else
 #endif
     {
-     const float (*table)[4][257]=t.model==MD_SPECTRAL?spectral_table:satin_table;
+     const float (*table)[4][129]=t.model==MD_SPECTRAL?spectral_table:satin_table;
      const float *ha=table[band][shape],*hb=table[band][shape+1];
      const float *la=blend_low?table[band-1][shape]:ha,*lb=blend_low?table[band-1][shape+1]:hb;
      md_far(&render_wavetable_tile)(v,f,f2,morph,ha,hb,la,lb,blend_low,fade,out,n);
@@ -2284,6 +2795,14 @@ static void quantum(float *lr,unsigned n
     // Small, slow independent drift; Tone adds rounded harmonics, Shape detune.
     v.mellow_drift+=n/(MD_RATE*(8.0f+i));if(v.mellow_drift>=1)v.mellow_drift-=1;
     float detune=stmlib::SemitonesToRatio(.10f*shape*plaits::Sine(v.mellow_drift));
+#ifdef MD_MELLOW_SOURCE_PIPELINE
+    if(!mix_pending||mix_source_worker_ready())
+     wavetable_source={3u,0u,0u,detune,tone,harm,false};
+    else {
+     md_far(&render_mellow_tile)(v,f,detune,tone,harm,out,n);
+     source_mix_counts.serial++;
+    }
+#else
     float h5=.04f*partial_gain(f*5),h3=partial_gain(f*3)/9,h2=.20f*harm*partial_gain(f*2);
     for(unsigned k=0;k<n;k++){
      v.sub_phase+=f;if(v.sub_phase>=1)v.sub_phase-=1;
@@ -2291,7 +2810,9 @@ static void quantum(float *lr,unsigned n
      float a=plaits::Sine(v.sub_phase),b=plaits::Sine(v.mellow_phase);
      float tri=plaits::Sine(v.sub_phase*5)*h5-plaits::Sine(v.sub_phase*3)*h3;
      out[k]=.34f*(a+b)+tone*.8f*tri+h2*plaits::Sine(v.sub_phase*2);
-    }break;}
+    }
+#endif
+    break;}
    case MD_BASS:{
     // Shape opens a rounded octave body with the amplitude contour. Harmonics
     // mixes the sub; the fundamental remains the anchor, without a hard shaper.
@@ -2343,7 +2864,7 @@ static void quantum(float *lr,unsigned n
   float attackstep=1.0f/(1+MD_RATE*(.002f+8.0f*unit(t.attack)*unit(t.attack))),sendlevel=unit(t.send);
   if(route==3)sendlevel*=tide_gain;
   if(route2==3)sendlevel*=tide_gain2;
-  const float warp_target=unit(e.warps)*(route==5?tide_gain:1.f)*(route2==5?tide_gain2:1.f),ds=unit(e.delay_send)*(route==4?tide_gain:1.f)*(route2==4?tide_gain2:1.f),rs=unit(e.reverb_send)*(route==4?tide_gain:1.f)*(route2==4?tide_gain2:1.f),expr=expression[i];
+  const float warp_target=unit(e.warps)*(route==5?tide_gain:1.f)*(route2==5?tide_gain2:1.f),ds=unit(e.delay_send)*((route==4||route==MD_LFO_TARGET_DELAY_SEND)?tide_gain:1.f)*((route2==4||route2==MD_LFO_TARGET_DELAY_SEND)?tide_gain2:1.f),rs=unit(e.reverb_send)*((route==4||route==MD_LFO_TARGET_REVERB_SEND)?tide_gain:1.f)*((route2==4||route2==MD_LFO_TARGET_REVERB_SEND)?tide_gain2:1.f),expr=expression[i];
   // Release inside this voice's envelope loop. Splitting the entire rack at
   // each track's gate deadline made six short staggered gates overload the
   // FM-1. No oscillator/filter reconfiguration is needed to end one gate.
@@ -2434,10 +2955,10 @@ static void quantum(float *lr,unsigned n
  if(itinera.active){itinera_arrive_audio(lr,send,delay_send,room_send,n);itinera_release_audio(lr,send,delay_send,room_send,n);}
  if(journey_active){journey_dry_last[0]=lr[2*n-2];journey_dry_last[1]=lr[2*n-1];}
 #if defined(MD_PORT_PERFORMANCE)
- const float echo_feedback=unit(patch.delay_fb),room_decay=.45f+.5f*unit(patch.reverb_time),echo_target=fminf(16382.0f,patch.delay_ms*44.1f);
+ const float echo_feedback=unit(patch.delay_fb),room_decay=room_decay_for(patch.reverb_time),echo_target=fminf(16382.0f,patch.delay_ms*44.1f);
  const float effect_return=fmaxf(unit(patch.fx_level),.55f*fmaxf(performance.room,performance.echo));
 #else
- const float echo_feedback=unit(patch.delay_fb),room_decay=.45f+.5f*unit(patch.reverb_time),effect_return=unit(patch.fx_level),echo_target=fminf(16382.0f,patch.delay_ms*44.1f);
+ const float echo_feedback=unit(patch.delay_fb),room_decay=room_decay_for(patch.reverb_time),effect_return=unit(patch.fx_level),echo_target=fminf(16382.0f,patch.delay_ms*44.1f);
 #endif
  unsigned maxgrains=quality_on()?4:2;
  // K-4: the room's read offsets for this quantum (control rate, 0.11..0.29 Hz).
@@ -2468,9 +2989,17 @@ static void quantum(float *lr,unsigned n
  float grain_size=unit(patch.grain_size),grain_pos=unit(patch.grain_pos);
  if(grain_size_mod!=0.f)grain_size=fminf(1.f,fmaxf(0.f,grain_size+fminf(1.f,fmaxf(-1.f,grain_size_mod))*.40f));
  if(grain_pos_mod!=0.f)grain_pos=fminf(1.f,fmaxf(0.f,grain_pos+fminf(1.f,fmaxf(-1.f,grain_pos_mod))*.30f));
+#ifdef MD_CPU2_FX
+ {bool fx_ok=true;
+  level_power=fx_stage(lr,n,send,delay_send,room_send,duck,pipeline_out[0],pipeline_out[1],pipeline_aux[0],pipeline_aux[1],
+   grainrate,fb,grain_size,grain_pos,source_active,echo_feedback,room_decay,effect_return,echo_target,
+   maxgrains,room_moving,room_offset,level_on,level_gain,level_step,fx_ok);
+  if(!fx_ok)return;}
+#else
  level_power=md_far(&render_effects)(lr,n,send,delay_send,room_send,duck,
   grainrate,fb,grain_size,grain_pos,source_active,echo_feedback,room_decay,effect_return,echo_target,
   maxgrains,room_moving,room_offset,level_on,level_gain,level_step);
+#endif
  PT_ADD(acc_fx,fx0);
  if(level_on){
   // K-5: the mean power before the gain, short (8 s) and long (120 s); a
@@ -2526,6 +3055,30 @@ static void mix_device_job_ptr(void *arg){
  mix_job_run(&j);md_mix_worker_job_end();
 }
 extern "C" void md_mix_device_job(uint32_t arg){mix_device_job_ptr((void*)(uintptr_t)arg);}
+#ifdef MD_CPU2_FX
+static void fx_device_job_ptr(void *arg){
+ md_mix_worker_job_begin();
+ if(!mix_span(arg,sizeof(FxJob),alignof(FxJob))){md_mix_worker_reject_device();md_mix_worker_job_end();return;}
+ FxJob &j=*(FxJob*)arg;
+ if(plat_core()!=1||!fx_valid(j)
+#ifdef MD_CPU2_FAULT_TEST
+ ||md_mix_worker_inject_device()==2
+#endif
+ ){md_mix_worker_reject_device();md_mix_worker_job_end();return;}
+#ifdef MD_CPU2_FAULT_TEST
+ if(md_mix_worker_inject_device()==1){j.eff_l[0]=.25f;plat_cpu2_sync();for(;;)__asm__ volatile("nop" ::: "memory");}
+#endif
+ md_far(&fx_echo_room_tile)(j);
+#if defined(MD_FX_NEGATIVE) && MD_FX_NEGATIVE==5
+ shimmer_g+=1e-7f;   /* negative control: the worker result differs from CPU0 (boot self test must fail) */
+#endif
+ md_mix_worker_job_end();
+}
+extern "C" void md_fx_device_job(uint32_t arg){fx_device_job_ptr((void*)(uintptr_t)arg);}
+#ifdef MD_MIX_DEVICE_TEST
+extern "C" void md_fx_device_job_host(void *arg){fx_device_job_ptr(arg);}
+#endif
+#endif
 #ifdef MD_MIX_DEVICE_TEST
 extern "C" void md_mix_device_job_host(void *arg){mix_device_job_ptr(arg);}
 #endif
@@ -2573,6 +3126,57 @@ extern "C" int md_mix_device_selftest(void){
  md_init();stem_rng=initial_stem_rng;
  return good?(int)cases:-1;
 }
+#ifdef MD_CPU2_FX
+/* Boot-time FX self test, after md_mix_device_selftest (same rules: before bank loading and audio interrupts, no user data). For several tile sizes and
+ * parameter sets: identical deterministic FX state, run on CPU0, hash outputs + every FX state; same state again, run on CPU2, compare. md_init afterwards.
+ * Returns the number of cases (>0) or -1 (the worker is retired before returning, while the stack buffers still exist). */
+extern "C" int md_fx_device_selftest(void){
+ float eff_l[64],eff_r[64],dsend[64],rsend[64];FxJob job;unsigned cases=0;bool good=true;
+ const unsigned sizes[]={32,33,48,64};
+ /* Independent cross product, 8 x 2 x 3 x 4 = 192 cases: v = the eight base variants (bit 0 AIR shimmer on, bit 1 moving room, bit 2 ECHO-MOTION target on), h = ROOM HOLD target 0/1,
+  * m = SHIMMER 2 mode 0/1/2, four tile sizes. The start states include glides in both directions: ECHO-MOTION mid-glide to its target (v 5, 7) or easing out to 0 (v 1, 3: target 0, depth > 0),
+  * the hold easing in (h 1, odd v) or out (h 0, v with bit 1), and Shimmer 2 fading in (m > 0, AIR on), fading out to off (m 0, AIR on, old kind 1 or 2) or changing kind while the old one is still audible. */
+ for(unsigned v=0;v<8&&good;v++)for(unsigned h=0;h<2&&good;h++)for(unsigned m=0;m<3&&good;m++)for(unsigned si=0;si<4&&good;si++){
+  const unsigned n=sizes[si];
+  const auto prepare=[&](){
+   reset_fx();fx_active=true;uint32_t r=0x13572468u^(v*7919u)^(h*104729u)^(m*1299709u);
+   const auto next=[&](){r^=r<<13;r^=r>>17;r^=r<<5;return r;};
+   for(unsigned k=0;k<16384;k++)echo[k]=(int16_t)(next()>>18);for(unsigned k=0;k<room_cells;k++)room[k]=(int16_t)(next()>>18);
+   for(unsigned k=0;k<diffusion_cells;k++)room_diffusion[k]=((int)(next()>>20)-2048)*(1.f/16384.f);
+   for(unsigned k=0;k<shimmer_len;k++)shimmer_buf[k]=(int16_t)(next()>>18);
+   echo_head=next()&16383u;for(unsigned j=0;j<4;j++){room_head[j]=next()%room_lens[j];room_lp[j]=((int)(next()>>20)-2048)*(1.f/65536.f);}
+   diffusion_head[0]=next()%diffusion_len[0];diffusion_head[1]=next()%diffusion_len[1];
+   room_hold_smooth=h?((v&1)?.4f:0.f):((v&2)?.35f:0.f);   /* h 1: easing in (odd v); h 0: easing out (v with bit 1) */
+   echo_lp=.01f;fx_highpass_in=.02f;fx_highpass_out=-.01f;fx_smooth=.3f;delay_smooth=8000.f+(float)(v*300);
+   echo_wow_phase=next();echo_wow_depth=(v&1)?4.f*(float)(v&7)+(((v&4)?0.f:16.f)):0.f;   /* ECHO-MOTION: v 5, 7 mid-glide to the target, v 1, 3 easing out to 0 (target 0, depth > 0); v 0, 2, 4, 6: depth 0 (4, 6: target on, starting from 0) */
+   shimmer2_d=next()&2047u;shimmer2_g=(v&1)?.2f:0.f;shimmer2_kind=(uint8_t)(m?((v&4)?(m==1?2:1):m):((v&2)?((v&4)?2:1):0));   /* m > 0: v bit 2 = the other kind is still fading out; m 0: a kind fading out when v has bit 1 */
+   shimmer_w=next()&1023u;shimmer_d=next()&1023u;shimmer_lp=.01f;shimmer_dc=.002f;shimmer_g=(v&1)?.3f:0.f;shimmer_dirty=(v&1)!=0;
+   for(unsigned k=0;k<64;k++){dsend[k]=((int)(next()>>20)-2048)*(1.f/4096.f);rsend[k]=((int)(next()>>20)-2048)*(1.f/4096.f);eff_l[k]=eff_r[k]=0.f;}
+   job={};job.magic=fx_magic;job.n=n;job.eff_l=eff_l;job.eff_r=eff_r;job.delay_send=dsend;job.room_send=rsend;
+   job.echo_feedback=.2f+.1f*(v&3);job.shimmer_target=(v&1)?.5f:0.f;job.shimmer_fb=(v&1)?.006f:0.f;
+   job.room_decay=.6f+.05f*(v&3);job.room_decay_eff=.6f+.05f*(v&3);job.room_damp=ROOM_DAMP(.6f+.05f*(v&3));job.effect_return=.7f;job.echo_target=6000.f+(float)(v*400);
+   job.room_moving=(v&2)!=0;for(unsigned j=0;j<4;j++)job.room_offset[j]=job.room_moving?1.f+j:0.f;job.echo_wow=(v&4)?8.f*(float)((v&7)-3):0.f;job.room_hold=h?1.f:0.f;job.room_hold_decay=.995f-job.shimmer_fb;job.shimmer2_mode=m;job.shimmer2_level=m?SHIMMER2_LEVEL(m):0.f;job.process_fx=true;job.check=fx_check(job);
+  };
+  const auto hash=[&](){uint32_t h=2166136261u;
+   h=mix_test_hash(h,eff_l,sizeof eff_l);h=mix_test_hash(h,eff_r,sizeof eff_r);h=mix_test_hash(h,echo,sizeof echo);h=mix_test_hash(h,room,sizeof room);h=mix_test_hash(h,room_diffusion,sizeof room_diffusion);h=mix_test_hash(h,shimmer_buf,sizeof shimmer_buf);
+   h=mix_test_hash(h,room_head,sizeof room_head);h=mix_test_hash(h,room_lp,sizeof room_lp);h=mix_test_hash(h,diffusion_head,sizeof diffusion_head);
+   const float f[]={echo_lp,fx_highpass_in,fx_highpass_out,fx_smooth,delay_smooth,shimmer_lp,shimmer_dc,shimmer_g,echo_wow_depth,room_hold_smooth,shimmer2_g};h=mix_test_hash(h,f,sizeof f);
+   const uint32_t u[]={echo_head,shimmer_w,shimmer_d,(uint32_t)shimmer_dirty,echo_wow_phase,shimmer2_d,shimmer2_kind};h=mix_test_hash(h,u,sizeof u);return h;};
+  prepare();
+#ifdef MD_FX_PROBE
+  if(fx_selftest_logged<512)fx_selftest_log[fx_selftest_logged++]={job.n,job.echo_wow>0.f,echo_wow_depth>0.f,job.room_hold>0.f,room_hold_smooth>0.f,job.shimmer2_mode,shimmer2_kind,shimmer2_g>0.f,job.shimmer_target>0.f};
+#endif
+  md_far(&fx_echo_room_tile)(job);const uint32_t expected=hash();
+  prepare();md_mix_worker_test_begin();
+  if(!md_fx_worker_submit_device(&job)){good=false;break;}
+  if(md_mix_worker_wait_device()<0||hash()!=expected){good=false;break;}
+  cases++;
+ }
+ if(!good)md_mix_worker_retire_device();
+ md_init();
+ return good?(int)cases:-1;
+}
+#endif
 extern "C" void md_mix_device_recover(void){
  out_all_off();journey_stop();playing=0;soft_biome=-1;clear_audio();for(unsigned i=0;i<6;i++)reset_voice(i);
 }
@@ -2581,11 +3185,14 @@ void md_init() {
 #ifdef MD_SOURCE_MIX_PIPELINE
  source_mix_counts={}; // init is outside any accepted job
 #endif
+#ifdef MD_CPU2_FX
+ fx_counts={}; // init is outside any accepted job
+#endif
  out_all_off(); /* 2.2: no external note left hanging across a restart of the engine */
 #if defined(MD_PORT_PERFORMANCE)
  performance_target=performance={};
 #endif
- itinera={};journey_active=journey_prepared=0;trim_gain=-1.f;finish_width=level_match_off=0;width_now=1.f;finish_air=finish_chorus=0;tempo_shift=0;finish_vintage=0;chorus_amount=0.f;chorus_lp[0]=chorus_lp[1]=0.f;air_amount=air_env=0.f;air_lp1[0]=air_lp1[1]=air_lp2[0]=air_lp2[1]=0.f;
+ itinera={};journey_active=journey_prepared=0;trim_gain=-1.f;finish_width=level_match_off=0;width_now=1.f;finish_air=finish_chorus=0;room_hold_on=0;shimmer2_setting=0;tempo_shift=0;finish_vintage=0;chorus_amount=0.f;chorus_lp[0]=chorus_lp[1]=0.f;air_amount=air_env=0.f;air_lp1[0]=air_lp1[1]=air_lp2[0]=air_lp2[1]=0.f;
  sequence_clip_kind=0;sequence_notice=0;
  velocity_touch=0;
 #ifdef MD_ENGINE_UNION
@@ -2643,7 +3250,7 @@ void md_midi(unsigned st,unsigned a,unsigned b,int port){
     const uint32_t span=stats.frames-clock_hist[clock_seen%24];
     if(span>=MD_RATE*60/220&&span<=MD_RATE*60/30){
      const float bpm=MD_RATE*60.0f/span;clock_interval=span/24.0f;
-     if(fabsf(bpm-(float)tempo_now())>.6f)clock_tempo=bound((int)(bpm+.5f),30,220);
+     if(fabsf(bpm-tempo_f())>.6f)clock_tempo=bound((int)(bpm+.5f),30,220);
     }
    }else if(delta>=MD_RATE*60/(220*24)&&delta<=MD_RATE*60/(30*24)){clock_interval=clock_interval?clock_interval*.85f+delta*.15f:delta;clock_tempo=bound((int)(MD_RATE*60/(24*clock_interval)+.5f),30,220);}
    clock_hist[clock_seen%24]=stats.frames;clock_seen++;
@@ -2714,7 +3321,7 @@ void md_midi_at(unsigned st,unsigned a,unsigned b,int port,unsigned frame){
 }
 unsigned md_command_space(void){return 64-(qwrite-qread);}
 int md_command_valid(int c){return (c>=0&&c<=98)||(c>=120&&c<=123)||c==125||c==126||(c>=MD_JOURNEY_MODE&&c<MD_COMMAND_COUNT);}
-int md_command_allowed(int c){if(itinera.active)return c==MD_PLAY||c==MD_PANIC||c==MD_MACRO;if(c==MD_ITINERA_START)return !playing&&pending_biome<0;if(c==MD_DRIFT_CAPTURE&&patch.drift.mode)return 0;if(c==MD_SEQ_COPY||c==MD_FILL)return 1;if(((c>=MD_SEQ_PASTE&&c<=MD_SEQ_MIRROR)||c==MD_SEQ_RULE||c==MD_SEQ_EXPRESSION)&&record_mode)return 0;return !journey_active||(c>=MD_LEARN_TARGET&&c<=MD_LEARN_ENABLE)||c==MD_DRIFT_POSITION||c==MD_DRIFT_DEPTH||c==MD_LEVEL||c==MD_PAN||c==MD_CUTOFF||c==MD_SEND||c==MD_DELAY_SEND||c==MD_REVERB_SEND||c==MD_PLAY||c==MD_PANIC||c==MD_TRIGGER||c==MD_NOTE_OFF||c==MD_KIT_TRIGGER||c==MD_MUTE||c==MD_MACRO||c==MD_QUALITY;}
+int md_command_allowed(int c){if(c==MD_ROOM_HOLD||c==MD_SHIMMER2)return 1;if(itinera.active)return c==MD_PLAY||c==MD_PANIC||c==MD_MACRO;if(c==MD_ITINERA_START)return !playing&&pending_biome<0;if(c==MD_DRIFT_CAPTURE&&patch.drift.mode)return 0;if(c==MD_SEQ_COPY||c==MD_FILL)return 1;if(((c>=MD_SEQ_PASTE&&c<=MD_SEQ_MIRROR)||c==MD_SEQ_RULE||c==MD_SEQ_EXPRESSION)&&record_mode)return 0;return !journey_active||(c>=MD_LEARN_TARGET&&c<=MD_LEARN_ENABLE)||c==MD_DRIFT_POSITION||c==MD_DRIFT_DEPTH||c==MD_LEVEL||c==MD_PAN||c==MD_CUTOFF||c==MD_SEND||c==MD_DELAY_SEND||c==MD_REVERB_SEND||c==MD_PLAY||c==MD_PANIC||c==MD_TRIGGER||c==MD_NOTE_OFF||c==MD_KIT_TRIGGER||c==MD_MUTE||c==MD_MACRO||c==MD_QUALITY;}
 int md_command(int c,int t,int v) {if(!md_command_valid(c)||!md_command_allowed(c))return 0;unsigned w=qwrite;if(w-qread>=64){stats.dropped_commands++;return 0;}queue[w&63]={c,t,v};fence();qwrite=w+1;return 1;}
 #if defined(FM1B_UAC_CH) && FM1B_UAC_CH == 8
 void md_render_stems(float *lr,unsigned n,md_usb_stems stems) {
@@ -2793,6 +3400,7 @@ const char *md_pad_name(int n){static const char *s[]={"PILLOW KICK","BRUSH SNAR
 const md_patch *md_state(){return &patch;}
 int md_quality_active(){return quality_on();}
 int md_tempo_now(){return tempo_now();}
+int md_tempo_hundredths(){return clock_source&&clock_tempo?clock_tempo*100:(patch.tempo*100+((1<<tempo_shift)>>1))>>tempo_shift;}   /* 2.5: hundredths of a BPM (30/32 = 0.94) */
 int md_tempo_tenths(){return clock_source&&clock_tempo?clock_tempo*10:(patch.tempo*10+((1<<tempo_shift)>>1))>>tempo_shift;}   /* 2.4: tenths of a BPM, so TEMPO RANGE shows what plays (3.75 BPM reads 3.8) */
 void md_overload(){if(quality_on()){runtime_eco=true;stats.quality_reductions++;eco_settle();}}   /* 2.4: a fall back to ECO on the device (over 90 % of the block) is counted like the admission guard's */
 const md_patch *md_project_state(){return journey_active?&journey_home:&patch;}
@@ -2811,7 +3419,7 @@ void md_itinera_read(md_itinera_view *view){
  view->energy=bound((int)(energy*90.f),0,100);
 }
 void md_set_vintage(int level){finish_vintage=(uint8_t)bound(level,0,2);}
-void md_set_tempo_shift(int shift){tempo_shift=(uint8_t)bound(shift,0,3);}
+void md_set_tempo_shift(int shift){tempo_shift=(uint8_t)bound(shift,0,5);}
 void md_set_mine(const uint16_t *ids,int count){
  /* only real Biomes (the Blank Biome, 64, is silent); at least 4 */
  uint16_t good[MD_BIOMES];int n=0;
@@ -2827,6 +3435,10 @@ void md_set_mine(const uint16_t *ids,int count){
 void md_set_width(int level){finish_width=(uint8_t)bound(level,0,3);}
 void md_set_chorus(int on){finish_chorus=on?1:0;}
 void md_set_air(int level){finish_air=(uint8_t)bound(level,0,3);}
+void md_set_room_hold(int on){room_hold_on=on?1:0;}
+int md_room_hold(void){return room_hold_on;}
+void md_set_shimmer2(int mode){shimmer2_setting=(uint8_t)bound(mode,0,2);}
+int md_shimmer2(void){return shimmer2_setting;}
 void md_set_level_match(int on){level_match_off=on?0:1;}
 const char *md_itinera_name(unsigned p){return itinera_presets[p%MD_ITINERA_PRESETS].name;}
 unsigned md_itinera_defaults(unsigned p){const auto &a=itinera_presets[p%MD_ITINERA_PRESETS];return 1+4*a.pace+12*a.hall;}
@@ -2861,7 +3473,7 @@ int md_validate(const md_patch *p) {
  if(p->grain_noise<0||p->grain_noise>1000||p->chord_pattern<0||p->chord_pattern>8||p->chord_bars<1||p->chord_bars>16||p->chord_tracks<0||p->chord_tracks>63)return 0;
  for(const md_sequence &q:p->sequence){if(q.enabled>1||q.length<1||q.length>32||q.edit>=q.length||q.generator>7)return 0;
   for(const md_step &s:q.steps)if((s.note&&(s.note<24||s.note>96))||s.velocity<1||s.velocity>100||md_step_chance(&s)>100||md_step_gate(&s)<1||md_step_gate(&s)>100)return 0;}
- const md_motion &m=p->motion;if(m.compact>1||m.reserved)return 0;
+ const md_motion &m=p->motion;if(m.compact>1||m.echo_wow>100)return 0;
  for(int i=0;i<6;i++)if(m.direction[i]>4||m.feel[i]>100||m.shift[i]>31||m.target[i]>=MD_LFO_TARGET_COUNT||m.wave[i]>3||m.target2[i]>=MD_LFO_TARGET_COUNT||m.wave2[i]>3||m.depth2[i]>1000||m.rate2[i]>1000)return 0;
  const md_journey &j=p->journey;if(j.mode>2||j.length<1||j.length>8||j.reserved[0]||j.reserved[1])return 0;
  for(const auto &a:j.section)if((a.biome!=65535&&a.biome>=MD_BIOMES)||a.bars<1||a.bars>64||a.repeats<1||a.repeats>16||a.keep>63||a.transpose< -24||a.transpose>24||a.reserved[0]||a.reserved[1])return 0;
@@ -2880,7 +3492,11 @@ unsigned md_memory_bytes(){return
 #ifndef MD_ELEMENTS_BODY_UNION
  sizeof element_body+
 #endif
- sizeof cedar_line+sizeof cedar_state+sizeof element_strike+sizeof echo+sizeof room+sizeof room_diffusion+sizeof diffusion_head+sizeof voices_raw+sizeof tape+sizeof grains+sizeof patch+sizeof previous+sizeof journey_home+sizeof journey_origin+80+sizeof rpn_select+sizeof bend_semitones+sizeof bend_cents+sizeof bend_wheel+sizeof macro14+sizeof macro_lsb_seen+sizeof mappings+sizeof learn_last+sizeof learn_picked+sizeof learn_sender+sizeof bend_port+sizeof expression_port+sizeof sustain_port+sizeof link_envelope+sizeof link_mod+sizeof link_readout+sizeof link_phase+32+sizeof kit_voices+sizeof saved_hash+sizeof stats+sizeof itinera+sizeof itinera_undo+sizeof queue+sizeof repeats+512;}
+
+#ifndef MD_ENGINE_UNION
+ sizeof cedar_line+
+#endif
+ sizeof cedar_state+sizeof element_strike+sizeof echo+sizeof room+sizeof room_diffusion+sizeof diffusion_head+sizeof voices_raw+sizeof tape+sizeof grains+sizeof patch+sizeof previous+sizeof journey_home+sizeof journey_origin+80+sizeof rpn_select+sizeof bend_semitones+sizeof bend_cents+sizeof bend_wheel+sizeof macro14+sizeof macro_lsb_seen+sizeof mappings+sizeof learn_last+sizeof learn_picked+sizeof learn_sender+sizeof bend_port+sizeof expression_port+sizeof sustain_port+sizeof link_envelope+sizeof link_mod+sizeof link_readout+sizeof link_phase+32+sizeof kit_voices+sizeof saved_hash+sizeof stats+sizeof itinera+sizeof itinera_undo+sizeof queue+sizeof repeats+512;}
 int md_decode(md_patch *out,const void *data,unsigned bytes){
  if(!out||!data)return 0;
  if(bytes==sizeof(md_patch)||bytes==2356||bytes==2288||bytes==2220||bytes==2100){
@@ -2988,7 +3604,7 @@ uint32_t md_sequence_notice(){return sequence_notice;}
 
 const char *md_generator_name(int n){static const char *s[]={"SPARSE","ARP","PULSE","DRIFT","PETALS","TIDELINE","STARS","ANSWERS"};return s[bound(n,0,7)];}
 const char *md_direction_name(int n){static const char *s[]={"FORWARD","REVERSE","PENDULUM","ORBIT","SEEDED"};return s[bound(n,0,4)];}
-const char *md_lfo_target_name(int n){static const char *s[]={"FILTER","COLOUR","PAN","GRAIN SEND","FX SENDS","WARPS","SOFT SWELL","GRAIN SIZE","GRAIN POSITION"};return s[bound(n,0,MD_LFO_TARGET_COUNT-1)];}
+const char *md_lfo_target_name(int n){static const char *s[]={"FILTER","COLOUR","PAN","GRAIN SEND","FX SENDS","WARPS","SOFT SWELL","GRAIN SIZE","GRAIN POSITION","DELAY SEND","REVERB SEND"};return s[bound(n,0,MD_LFO_TARGET_COUNT-1)];}
 const char *md_lfo_wave_name(int n){static const char *s[]={"TRIANGLE","SINE","BLOOM","SIGH"};return s[bound(n,0,3)];}
 const char *md_scale_name(int s){static const char *names[]={"CHROMATIC","MINOR","MAJOR","DORIAN","MINOR PENT","MAJOR PENT","WHOLE TONE","PHRYGIAN","UKR DORIAN","HARM MINOR","DBL HARM MIN","HARM MAJOR","DBL HARM MAJ"};return names[bound(s,0,12)];}
 const char *md_model_name(int m){static const char *names[]={"PLAITS KICK","PLAITS SNARE","PLAITS HAT","PLAITS FM","PLAITS VA","RINGS MODAL","PLAITS HARMONIC","SINE CHOIR","ROUND BASS","ELEMENTS STRIKE","MELLOW DRIFT","SATIN MORPH","VELVET KEYS","SPECTRAL BLOOM","BREATH TEXTURE","CEDAR STRING","REED ORGAN","SKIN PERCUSSION","WILLOW BOW","AERO FLUTE","FELT MALLET","SILK ENSEMBLE","COPPER BLOOM","VOWEL BLOOM"};return names[bound(m,0,MD_MODELS-1)];}

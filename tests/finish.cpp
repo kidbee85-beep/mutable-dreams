@@ -43,12 +43,12 @@ int main() {
  assert(run(0, 3, 1).corr < run(0, 0, 1).corr - 0.3);
  assert(run(100, 3, 1).corr < run(100, 0, 1).corr - 0.1);
  puts("PASS WIDTH widens the sides, keeps the mono sum and stays inside full scale");
- /* LEVEL MATCH off: a quiet Biome returns to its 2.3 level (here 14+ dB down), a Biome the trim does not touch does not move */
+ /* LEVEL MATCH off: a quiet Biome returns to its 2.3 level (here 14+ dB down), a Biome without a relative factory trim receives the 2.5 +6 dB */
  const Result on = run(2, 0, 1), off = run(2, 0, 0);
  assert(db(on.rms_l, off.rms_l) > 12.0);
  const Result a = run(0, 0, 1), b = run(0, 0, 0);
- assert(fabs(db(a.rms_l, b.rms_l)) < 0.05);
- puts("PASS LEVEL MATCH off gives the 2.3 levels, a Biome the table leaves alone is the same");
+ assert(fabs(db(a.rms_l, b.rms_l)-6.0) < 0.01);
+ puts("PASS LEVEL MATCH off bypasses output boost and factory trim, the +6 dB output raise also reaches zero-trim Biomes");
  /* the settings are not part of a patch: a project saved and loaded keeps its sound whatever they are */
  md_init(); md_set_width(3); md_patch p = *md_state(); assert(md_validate(&p)); assert(md_load(&p));
  puts("PASS the settings are outside the patch");

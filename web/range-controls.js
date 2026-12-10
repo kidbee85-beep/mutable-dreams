@@ -21,6 +21,9 @@ function bindRange(r){
  r.addEventListener('blur',()=>rangeGestures.delete(r));
 }
 function syncRange(r,value){if(!rangeGestures.has(r))r.value=value;}
+// Keep number and thumb in agreement while an older state is in flight.
+// Only confirmed values are formatted; no duplicate DSP unit conversions.
+function rangeReadoutReady(r,value){return !rangeGestures.has(r)||Number(r.value)===Number(value);}
 // Capture releases outside the input, too. Do not override native dragging,
 // pointer capture, keyboard actions or accessibility focus.
 window.addEventListener('pointerup',e=>releaseRange('pointers',e.pointerId),true);

@@ -1,0 +1,51 @@
+/* Shared Mutable Dreams Night Garden: channel, instrument and website. */
+:root{color-scheme:dark;--bg:#080d15;--panel:#101b25;--ink:#f9f7ec;--muted:#b4c3c9;--mint:#aaceb8;--gold:#ddc395;--teal:#86c2b4;--line:#718e8ecc}
+html{background:var(--bg)}body{color:var(--ink);background:radial-gradient(ellipse at 88% 4%,#28433e38,transparent 44%),var(--bg);font-family:Titillium,system-ui,sans-serif}
+h1,h2,.install-section h2{font-family:Georgia,serif;color:var(--ink);font-weight:400}h1 em,h2 em{color:var(--mint)}h3{color:var(--gold)}a{color:var(--mint);text-underline-offset:.22em}p,.sub,.intro p,.typing,.tiny{color:var(--muted)}
+button,input,select,textarea{font:inherit;color:var(--ink);border-color:var(--line);background:#13212b}input::placeholder,textarea::placeholder{color:#a3b6bd}select option{background:#13212b;color:var(--ink)}input[type=range],input[type=checkbox]{accent-color:var(--mint)}
+button,a,input,select,textarea{scroll-margin-top:5rem}button:not(:disabled):hover{border-color:var(--mint);background:#20382f}button:disabled{opacity:.48;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button.primary,.primary{color:#10261e;background:var(--mint);border-color:var(--mint)}.primary:not(:disabled):hover{color:#10261e;background:#c6dfcd}.pages button.active,.instrument .pages button.active{background:#aaceb824;color:var(--ink);border-color:var(--mint)}
+.instrument{background:#101b25;border:1px solid #789f9d65;box-shadow:0 24px 70px #0005,inset 0 0 0 1px #d9ead510}.instrument-head,.instrument-head small,.voice-label,.voice-state{color:var(--muted)}
+.track{background:linear-gradient(145deg,#22362e,#12212a);border-color:var(--line)}.track select,.track input,.track button{background:#101e26;color:var(--ink)}.track.active{border-color:var(--mint)}.track.muted{opacity:1}
+.instrument .macro{background:linear-gradient(140deg,#aaceb80b,#a5beda06);border-color:var(--line)}.instrument .macro header,.instrument .macro output,.macro small{color:var(--ink)}.instrument .macro output{font-variant-numeric:tabular-nums}.instrument .macro small{color:var(--muted)}
+.patch-library,.install-cards article,.install-section article,.learn-card,.help-card,.panel,.entry-help{background:linear-gradient(145deg,#16252e,#101b25);border-color:var(--line);color:var(--ink)}.patch-library h2,.patch-library h3,.patch-library label,.install-cards h3{color:var(--ink)}.patch-note,.patch-library p,.install-cards p,.install-cards span,.atlas-hint,.patch-library small{color:var(--muted)!important}.patch-library #patch-status{color:var(--gold)}
+.install-section{border-color:var(--line)}.install-actions a{border-color:var(--line)}.install-actions a.primary{color:#10261e}.install-section h2{font-style:italic;color:var(--mint)}
+.dialog,dialog,#change-guard{color:var(--ink);background:#101b25;border:1px solid var(--gold);border-radius:24px 12px 24px 12px;box-shadow:0 24px 90px #0008}dialog::backdrop{background:#03080dc9}dialog p,dialog li,#change-guard p{color:var(--muted)}dialog button{min-height:42px}dialog h2{color:var(--mint)}
+.chapters button,.typing,.tiny{color:var(--muted)}.chapters span{color:var(--gold)}.screen-wrap{border-color:var(--line);box-shadow:0 0 35px #86c2b412}.logo,.brand{color:var(--ink)}
+@media(max-width:760px){body{background:var(--bg)}.instrument{border-radius:24px 12px 26px 14px}.install-actions a,.patch-actions button{min-height:44px}.patch-library{padding:20px}dialog{max-width:calc(100vw - 30px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Scope over the legacy light Studio skin, including nested editor dialogs. */
+@font-face{font-family:Titillium;src:url('assets/TitilliumWeb-Regular.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Titillium;src:url('assets/TitilliumWeb-SemiBold.ttf') format('truetype');font-weight:600;font-display:swap}
+.md-studio{background:radial-gradient(ellipse at 88% 4%,#28433e38,transparent 44%),var(--bg);color:var(--ink);--paper:var(--bg);--sage:var(--mint);--coral:var(--gold)}
+.md-studio .md-site-nav,.md-studio .md-site-nav nav a{color:var(--ink)}.md-studio .md-site-nav nav a:hover{color:var(--mint)}
+.md-studio .workspace,.md-studio .workspace p,.md-studio .workspace-listen strong,.md-studio .section-label{color:var(--muted)}
+.md-studio button,.md-studio input,.md-studio select,.md-studio textarea,.md-studio .toolbar{background:#13212b;color:var(--ink);border-color:var(--line)}
+.md-studio .workspace button,.md-studio .workspace-listen button{background:#16252e;color:var(--ink);border-color:var(--line)}
+.md-studio .workspace button[aria-pressed=true],.md-studio .toolbar .primary{background:var(--mint);color:#10261e;border-color:var(--mint)}
+.md-studio .atlas,.md-studio .patch-library,.md-studio .install-cards article{background:linear-gradient(145deg,#16252e,#101b25);border-color:var(--line)}
+.md-studio .atlas summary>span:first-child,.md-studio .atlas-hint,.md-studio .atlas-pagination{color:var(--muted)}
+.md-studio .biome-card{background:#13212b;border-color:var(--line)}.md-studio .biome-card.selected{background:#243e34;border-color:var(--mint)}
+.md-studio .biome-card:hover,.md-studio button:not(:disabled):hover{background:#20382f;border-color:var(--mint)}
+.md-studio .biome-card strong,.md-studio .track select,.md-studio .engine-label select{color:var(--ink)}
+.md-studio .biome-card small,.md-studio .biome-number,.md-studio .track .voice-label,.md-studio .track .voice-state,.md-studio .track.muted .voice-state{color:var(--muted)}
+.md-studio .atlas-pagination button{background:#13212b;color:var(--ink);border-color:var(--line)}
+.md-studio .track,.md-studio .track.muted{background:linear-gradient(145deg,#22362e,#12212a);border-color:var(--line)}.md-studio .track.active{outline-color:var(--mint)}
+.md-studio .track.muted .track-top button{color:var(--muted)}.md-studio .engine-label{border-color:var(--line)}
+.md-studio .roots,.md-studio .release-links a,.md-studio .tone-discovery{border-color:var(--line)}.md-studio .roots strong{color:var(--gold)}
+.md-studio .roots p,.md-studio .footer-grid p,.md-studio .watch p,.md-studio .patch-library p,.md-studio .install-cards p{color:var(--muted)}
+.md-studio #browser-itinera label,.md-studio #browser-itinera .dream-hint,.md-studio #browser-itinera #dream-status{color:var(--muted)}
+.md-studio #browser-itinera select,.md-studio .tone-discovery input{background:#13212b;color:var(--ink);border-color:var(--line)}
+.md-studio #browser-itinera #dream-start{background:var(--mint);color:#10261e;border-color:var(--mint)}
+.md-studio #notice,.md-studio .patch-library #patch-status{color:var(--gold)}
+.md-studio #patch-preview{background:#101b25;color:var(--ink);border-color:var(--gold)}.md-studio #patch-preview h2{color:var(--mint)}
+.md-studio #patch-preview caption,.md-studio #patch-preview p{color:var(--muted)}.md-studio #patch-preview th,.md-studio #patch-preview td{border-color:var(--line)}
+.md-studio .patch-preview-notice{background:#1b302c;border-color:var(--mint)}.md-studio .patch-preview-notice[data-blocked=true]{background:#382b2b;border-color:#efb0a3}.md-studio #patch-preview-result{color:#efb0a3}
+.md-studio .primary:not(:disabled):hover,.md-studio #browser-itinera #dream-start:not(:disabled):hover{color:#10261e;background:#c6dfcd}
+.md-studio :is(button,a,input,select,textarea):focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+.md-studio button.primary,.md-studio a.primary{background:var(--mint);color:#10261e;border-color:var(--mint)}
+.md-studio button.primary:not(:disabled):hover,.md-studio a.primary:hover{background:#c6dfcd;color:#10261e}
+.md-studio .track-top button{background:transparent}.md-studio .patch-library #patch-status{color:var(--gold)!important}
+@media(max-width:760px){.md-studio{background:var(--bg)}}

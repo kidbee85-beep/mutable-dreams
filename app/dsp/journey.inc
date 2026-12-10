@@ -77,7 +77,7 @@ static void journey_prepare(){
  if(++journey_ticks<journey_duration())return;
  unsigned next=journey_next();unsigned keep=!itinera.active&&next==8?0:journey_stage(next,false);
  journey_fade_mask=(~keep)&63u;journey_prepared=1;
- journey_fade_step=1.f/(MD_RATE*60.f/(tempo_now()*4.f)*(1+(step%2?-1:1)*unit(patch.swing)*.5f));
+ journey_fade_step=1.f/(MD_RATE*60.f/(tempo_f()*4.f)*(1+(step%2?-1:1)*unit(patch.swing)*.5f));
 }
 static float journey_gain(unsigned,unsigned k,unsigned n){
  return fminf(1.f,fmaxf(0.f,(untilstep+n-k)*journey_fade_step));

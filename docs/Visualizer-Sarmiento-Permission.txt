@@ -1,0 +1,19 @@
+Mutable Dreams Glyphs — Sarmiento Audio Bazar
+
+Original creature renderer, glyph atlas and supplied artwork: Sarmiento / Funkelectric.
+Instagram: https://www.instagram.com/sarmiento_ofc/
+GitHub creator: https://github.com/Funkelectric
+Original visualizer: https://www.sarmientomasteringhub.online/dreams/
+Upstream revision: 746713ffa158c872f55878a7f6dad740ee045256
+
+Adapted and redistributed for the Mutable Dreams website/source packages with
+explicit permission from Funkelectric, 10 December 2026:
+https://github.com/kidbee85-beep/mutable-dreams/issues/24#issuecomment-7572476351
+In response to the request to adapt and redistribute the renderer publicly:
+“Yes feel free anything you need to fit your needs”.
+This records project-specific permission, not an invented MIT or other standard license.
+Original source notices are preserved. No other part of the upstream repository is included.
+
+Visual-only host adapter: Kid Bunka, with Codex and Claude review.
+The adapter reads the existing browser analyser and selected-track note state;
+it creates no audio route, MIDI owner or monitor synthesizer.

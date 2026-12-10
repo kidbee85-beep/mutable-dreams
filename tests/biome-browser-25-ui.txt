@@ -1,0 +1,87 @@
+#2.5 actual browser: both new families, historical filter preserved, held HOME stays in help.
+wait 3400
+page 1
+tap HOME
+tap HOME
+tap HOME
+expect live_view 2
+spin K1 63
+spin K1 -2
+expect browse_biome 300
+expect biome 0
+press HOME
+wait 900
+release HOME
+wait 40
+expect help 6
+expect live_view 2
+tap HOME
+expect help -1
+expect browse_biome 300
+shot New-25-Browser.png
+spin K2 1
+expect browse_biome 308
+expect biome 0
+spin K2 1
+expect browse_biome 301
+expect biome 0
+spin K2 1
+expect browse_biome 302
+expect biome 0
+spin K2 1
+expect browse_biome 309
+expect biome 0
+spin K2 1
+expect browse_biome 303
+expect biome 0
+spin K2 1
+expect browse_biome 304
+expect biome 0
+spin K2 1
+expect browse_biome 310
+expect biome 0
+spin K2 1
+expect browse_biome 305
+expect biome 0
+spin K2 1
+expect browse_biome 306
+expect biome 0
+spin K2 1
+expect browse_biome 311
+expect biome 0
+spin K2 1
+expect browse_biome 307
+expect biome 0
+spin K2 -1
+expect browse_biome 311
+spin K2 -1
+expect browse_biome 306
+spin K2 -1
+expect browse_biome 305
+spin K2 -1
+expect browse_biome 310
+spin K2 -1
+expect browse_biome 304
+spin K2 -1
+expect browse_biome 303
+spin K2 -1
+expect browse_biome 309
+spin K2 -1
+expect browse_biome 302
+spin K2 -1
+expect browse_biome 301
+spin K2 -1
+expect browse_biome 308
+spin K2 -1
+expect browse_biome 300
+spin K2 10
+expect browse_biome 311
+tap SEL
+wait 100
+expect biome 311
+expect pending_biome -1
+expect unsaved 0
+shot Low-Orbit-Selected.png
+expect patch_valid 1
+expect invalid 0
+expect queue_drops 0

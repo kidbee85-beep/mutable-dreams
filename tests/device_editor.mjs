@@ -4,11 +4,14 @@ vm.runInThisContext(fs.readFileSync(root+'/web/device-backup.js','utf8'));
 vm.runInThisContext(fs.readFileSync(root+'/web/device-editor.js','utf8'));
 const {PB,Link}=DreamsBackup,{Device,pack,unpack}=DreamsDevice;
 for(let n=1;n<224;n++){const b=Array.from({length:n},(_,i)=>(i*157+n)%256);assert.deepEqual([...unpack(pack(b))],b);}
-const image=fs.readFileSync(root+'/app/build/san/dreams-map-test.mddb');assert.equal(PB.parse(image).objs.length,22);
+const buildRoot=process.env.MD_BUILD_ROOT||root+'/app/build';
+const image=fs.readFileSync(path.join(buildRoot,'san/dreams-map-test.mddb'));assert.equal(PB.parse(image).objs.length,22);
 const bad=Buffer.from(image);bad[35]^=1;assert.throws(()=>PB.parse(bad));assert.throws(()=>PB.parse(image.slice(0,-1)));
 const wrong=Buffer.from(image);wrong.writeUInt16LE(1,16);wrong.writeUInt32LE(PB.crc32(wrong,0,wrong.length-4),wrong.length-4);assert.throws(()=>PB.parse(wrong));
 const le=n=>[n&255,n>>>8&255,n>>>16&255,n>>>24&255];
 const patch=Array.from({length:2604},(_,i)=>(i*17)&255);
+// The transport fixture also carries valid neutral LFO destinations.
+patch.fill(0,2238,2244);patch.fill(0,2252,2258);patch[2251]=0;
 const input={},filter=new Link(input,{});
 const mirrorPackets=[0x50,0x51,0x52,0x53,0x54].map(c=>PB.frame(c,[0,1,2,3]));
 for(let i=0;i<4000;i++)input.onmidimessage({data:Uint8Array.from(mirrorPackets[i%5])});
@@ -74,7 +77,7 @@ const oldEditor=new Mock();oldEditor.capability=[1,6,1292,22,16,64,224,77];
 PB.find=async()=>({link:oldEditor,id:'FM-1_710010100'});
 try{await assert.rejects(()=>Device.connect({}),/matching private Mutable Dreams 2\.0 firmware/);assert(oldEditor.closed);assert.equal(oldEditor.log.length,1);assert.equal(oldEditor.log[0][4],7);}
 finally{PB.find=find;}
-for(const features of [undefined,1,3,7,31]){
+for(const features of [undefined,1,3,7,31,63]){
  const bench=new Mock();bench.features=features;
  bench.capability=[1,12,2604,43,16,64,588,261];
  PB.find=async()=>({link:bench,id:'FM-1_710020000'});
@@ -82,7 +85,12 @@ for(const features of [undefined,1,3,7,31]){
   const editor=await Device.connect({});
   assert.equal(editor.phraseExpression,!!(features&1));
   assert.equal(editor.replayUploadChunk,!!(features&2));
-  assert.equal(editor.displayPolarity,!!(features&4));assert.equal(editor.grainLfo,!!(features&16));
+  assert.equal(editor.displayPolarity,!!(features&4));assert.equal(editor.grainLfo,!!(features&16));assert.equal(editor.effectLfo,!!(features&32));
+  const limit=features&32?10:features&16?8:6;
+  for(const c of [96,120]){await editor.command(c,0,limit);if(limit<10)assert.throws(()=>editor.command(c,0,limit+1),/does not support that LFO target/);}
+  if(!(features&32)){
+   for(const offset of [2238,2252]){const modern=patch.slice();modern[offset]=9;const before=bench.log.length;await assert.rejects(()=>editor.upload(modern),/separate delay or reverb LFO targets/);assert.equal(bench.log.length,before,"Unsupported patch must fail before staging any bytes");}
+  }
   if(features&1){await editor.command(161,0,65);assert.equal(bench.log.at(-1)[4],16);}
   else assert.throws(()=>editor.command(161,0,65));
   if(features===1||features===3){

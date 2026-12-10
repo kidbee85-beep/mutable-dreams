@@ -2,13 +2,15 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 const root=new URL('../',import.meta.url);let Processor;
+const wasmPath=process.env.MD_BUILD_ROOT?path.resolve(process.env.MD_BUILD_ROOT,'wasm/dreams.wasm'):new URL('app/build/wasm/dreams.wasm',root);
 globalThis.currentTime=0;
 globalThis.AudioWorkletProcessor=class{constructor(){this.messages=[];this.port={postMessage:m=>this.messages.push(m)}}};
 globalThis.registerProcessor=(name,p)=>Processor=p;
 vm.runInThisContext(fs.readFileSync(new URL('web/app_worklet.js',root),'utf8'));
 vm.runInThisContext(fs.readFileSync(new URL('web/worklet.js',root),'utf8').replace('import "./app_worklet.js";',''));
-const wasm=fs.readFileSync(new URL('app/build/wasm/dreams.wasm',root));
+const wasm=fs.readFileSync(wasmPath);
 const load=async store=>{const f=new Processor();await f.onMessage({type:'load',wasm,store,master:0});return f};
 const f=await load({}),out=[[new Float32Array(128),new Float32Array(128)]];
 const render=()=>{globalThis.currentTime+=128/44100;f.process([],out)};

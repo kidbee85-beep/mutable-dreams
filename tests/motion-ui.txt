@@ -214,10 +214,19 @@ spin K4 4
 wait 100
 shot flow-petals.png
 tap HOME
+pages_reset
 tap FX
+expect page 3
 tap FX
+expect page 8
 tap FX
+expect page 14
 tap FX
+expect page 47
+tap FX
+expect page 46
+tap FX
+expect page 15
 tap FX
 expect page 28
 shot page-28.png
@@ -427,10 +436,19 @@ tap HOME
 # 2.2: buttons remember their last page; this sequence starts from the first page
 pages_reset
 tap FX
+expect page 3
 tap FX
+expect page 8
 tap FX
+expect page 14
 tap FX
+expect page 47
 tap FX
+expect page 46
+tap FX
+expect page 15
+tap FX
+expect page 28
 tap FX
 expect page 29
 shot page-29.png

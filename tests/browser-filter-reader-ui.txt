@@ -1,0 +1,29 @@
+# 2.5 · Biome browser: K1 FILTER is a reader card (host simulator, not a device test). The reader hears the actual filter: WHERE and a turn of K1.
+wait 3400
+page 1
+tap HOME
+tap HOME
+tap HOME
+expect live_view 2
+listen
+where
+wait 500
+said K1 FILTER ALL
+spin K1 1
+wait 500
+unsaid K1 FILTER ALL
+spin K1 -1
+wait 500
+said K1 FILTER ALL
+# NEW IN 2.5 = family count (25) + 2 = 27: the last filter is +4, two steps back
+spin K1 63
+spin K1 -2
+wait 500
+where
+wait 500
+said K1 FILTER NEW IN 2.5
+expect browse_biome 300
+# one step further is NEW IN 2.4
+spin K1 1
+wait 500
+said K1 FILTER NEW IN 2.4

@@ -4,6 +4,7 @@
 #if !defined(PLAT_HOST)
 #define MD_MIX_DEVICE 1
 #define MD_SOURCE_MIX_PIPELINE 1
+#define MD_CPU2_FX 1 /* device FX worker qualified separately on EDE6433F; this integrated build still needs device acceptance */
 #define MD_STACK_PROBE 1
 #endif
 /* SPDX-License-Identifier: MIT */
@@ -58,6 +59,7 @@ int app_sysex(const uint8_t *,uint32_t);
 #define APP_BACKUP_VERSION 1u
 #define APP_BACKUP_WHAT "project, prefs + user banks"
 #define APP_BACKUP_VALIDATE
+#define APP_BACKUP_BUF md_stored_snapshot /* 2.5 K1: the restore's 3840 B scratch is the SysEx snapshot buffer, not a 3840 B pool object (diagnostics.c) */
 int app_backup_validate(unsigned,const void *,unsigned);
 int app_backup_playing(void);
 void app_backup_flush(void);

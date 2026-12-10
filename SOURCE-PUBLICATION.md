@@ -1,9 +1,9 @@
-# Mutable Dreams 2.2 source publication
+# Mutable Dreams 2.5 corresponding source
 
-The release tag contains the complete browsable application, platform, DSP, presets, web template and tools. The combined application follows GPL-3.0; original notices for MIT and MPL components remain in place. The proprietary SDK/toolchain is not redistributed.
+Released 10 December 2026, by Kid Bunka. Firmware build 3C8B3D31 / identity FM-1_710020500 / SHA-256 732081bd3a85aa4b631b1706f66cb60832e943bfd8c305108fc7dee1d077dab2.
 
-The device binary is the exact hardware-qualified build 23F2FA0E, SHA-256 25df8be7b5d87806739e3481f0d8af371762e29051e4153cd86ce5bdae882b68. Its effective app/base/presets source is unchanged from the recorded development commit a5e0e7f95b4d38365a271edbe3700ea61b2ea4b9. Release-only documentation and web-presentation updates were added afterwards; the device firmware was not recompiled. Toolchain details are in BUILDING.md. Identical source alone is not a claim of a bit-reproducible firmware build.
+The app/base files are byte-identical to compiled input 647d6e13a55f69b9f8bd1a7eba99b44bed093931 and the curated 9ff7b3a snapshot. Later changes concern public documentation, packaging, metadata and web presentation. The qualified firmware was not rebuilt. A rebuild is a new artifact, not a claim of bit reproducibility. BUILDING-2.5.md records the actual 2.5.0-dev build invocation used for these published bytes.
 
-The exact-build update/recovery report is docs/Hardware-Rundweg-2.2.json. Qualification scope, reserves and pending UC25HQ80 hardware validation are stated in docs/Qualification-2.2.json and RELEASE-BUILD-2.2.json.
+The source archive contains application, platform, original DSP notices, presets, web templates, tests, tools, authored assets and build instructions. The SDK/toolchain is external; see BUILDING.md. No private Git history, bank backups, user configuration, raw personal captures or private generation receipts are published. The optional bootloader is separate from this application update.
 
-No private device backups, user banks, credentials or SDK binaries are included. Historical release artifacts remain available for users of previous versions.
+Selected original DSP retains MIT notices; the combined app is GPL-3.0 and the platform retains MPL-2.0 and other original notices. Sarmiento renderer/logo permissions are documented separately in docs/Visualizer-Sarmiento-Permission.txt. See Release-Notes-2.5.md and docs/Release-Qualification-2.5.txt for scoped measurements and pending final-build newer-board confirmation.

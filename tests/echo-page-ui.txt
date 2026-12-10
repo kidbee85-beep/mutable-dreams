@@ -1,0 +1,39 @@
+wait 3400
+# 2.5 ECHO-MOTION follows DREAM / SPACE; old page id 46 stays fixed.
+pages_reset
+tap FX
+expect page 3
+tap FX
+expect page 8
+tap FX
+expect page 14
+tap FX
+expect page 47
+tap FX
+expect page 46
+shot Echo-Motion.png
+# a long FX hold opens this page's help; releasing it neither steps nor closes the page
+press FX
+wait 1500
+expect help 0
+release FX
+wait 50
+expect page 46
+tap FX
+wait 50
+expect help -1
+expect page 46
+tap FX
+expect page 15
+# the FX page wheel passes through the new and existing space pages
+press FX
+wait 100
+spin SELECT -1
+expect page 46
+spin SELECT -1
+expect page 47
+spin SELECT -1
+expect page 14
+release FX
+wait 50
+expect page 14

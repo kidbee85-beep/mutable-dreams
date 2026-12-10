@@ -6,7 +6,7 @@ static const uint8_t dream_page_button[]={
  B_EDIT,B_GLO,B_EDIT,B_SEQ,B_FX,B_FX,B_SEQ,B_GLO,B_GLO,B_SEQ,
  B_SEQ,B_GLO,B_FX,B_GLO,B_EDIT,B_EDIT,B_SEQ,B_SEQ,B_FX,B_FX,
  B_GLO,B_SEQ,B_SEQ,B_SEQ,B_GLO,B_GLO,B_FX,B_FX,B_FX,B_FX,B_SEQ,B_SEQ,B_SEQ,B_GLO,B_HOME,
- B_EDIT /* 2.2 VOICE_DETAIL */
+ B_EDIT /* 2.2 VOICE_DETAIL */,B_FX /* 2.5 ECHO_PAGE */,B_FX /* 2.5 DREAM_SPACE */
 };
 _Static_assert(sizeof dream_page_button==sizeof dream_pages/sizeof *dream_pages,"Every page has one navigation light");
 static uint32_t dream_light_at, dream_light_ns=1600;
@@ -17,7 +17,7 @@ static uint32_t dream_light_buttons(void){
  /* Holding PLAY highlights its green LED, never a false red recording light. */
  b|=dream_ui.btn&~(1u<<B_PLAY);
  if(dream_ui.help>=0)b|=1u<<dream_ui.help;
- if(dream_ui.page==SEQ_RULES?md_fill_status()!=0:
+ if(dream_ui.page==DREAM_SPACE?md_room_hold():dream_ui.page==SEQ_RULES?md_fill_status()!=0:
     p->track[dream_ui.track].mute||dream_ui.page==SEQ_GRID||dream_ui.page==SEQ_TOOLS)b|=1u<<B_SEL;
  if(p->locked)b|=1u<<B_ARP;
  if(p->freeze)b|=1u<<B_LFO;
@@ -44,7 +44,7 @@ static uint32_t dream_light_target(uint32_t now){
  uint32_t energy=0;
  for(unsigned i=0;i<6;i++){uint32_t e=dream_light_tail(i,now);if(e>energy)energy=e;}
  /* At least four seconds per breath. Faster tempi use whole-bar multiples. */
- uint32_t period=2400000u/(unsigned)clamp(md_tempo_tenths(),30,3000);   /* 2.4: down to 3 BPM */
+ uint32_t period=24000000u/(unsigned)clamp(md_tempo_hundredths(),90,30000);   /* 2.5: down to 0.9 BPM */
  while(period<4000u)period*=2u;
  uint32_t x=(now%period)*1024u/period;x=x<512u?2u*x:2u*(1024u-x);
  uint32_t smooth=((x*x/1024u)*(3072u-2u*x))/1024u;

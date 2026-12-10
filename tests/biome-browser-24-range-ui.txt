@@ -1,0 +1,65 @@
+#2.5: NEW IN2.4 must contain the20released2.4Biomes, not newNightWorlds.
+wait 3400
+page 1
+tap HOME
+tap HOME
+tap HOME
+expect live_view 2
+spin K1 63
+spin K1 -1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1
+expect browse_biome <300
+spin K2 1

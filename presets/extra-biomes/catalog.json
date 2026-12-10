@@ -1,0 +1,86 @@
+{
+  "title": "Extra Worlds",
+  "scope": "Private 2.5 compositions and separate room variants; host-verified, human listening and device qualification still pending. No new firmware factory IDs.",
+  "biomes": [
+    {
+      "file": "Slate-Bowl-Nightfall.json",
+      "name": "Slate Bowl Nightfall",
+      "kind": "composition",
+      "parent": null,
+      "description": "Dark modal bowls, bowed shadows and a patient low foundation.",
+      "sha256": "ca983b9453afadcd3630d3e629abb237fb54cdbf21c44e721a16b412ebe21525"
+    },
+    {
+      "file": "Walnut-Pebble-Lanterns.json",
+      "name": "Walnut Pebble Lanterns",
+      "kind": "composition",
+      "parent": null,
+      "description": "Wooden strikes and small ringing details in an uneven lantern procession.",
+      "sha256": "b2e24f34a5e336a91ef039647bc8368919d88710f0108124eb2a4b50ab5f813e"
+    },
+    {
+      "file": "Black-Rosin-Cistern.json",
+      "name": "Black Rosin Cistern",
+      "kind": "composition",
+      "parent": null,
+      "description": "Low bows, chapel reed, sub and a thin breath of wind. One track stays free and muted.",
+      "sha256": "cc64acb3c7f036a05cab57c171d29dc69ac50c119052d91f46432e1e8bb769a9"
+    },
+    {
+      "file": "Pearl-Glass-Lattice.json",
+      "name": "Pearl Glass Lattice",
+      "kind": "composition",
+      "parent": null,
+      "description": "Two spectral glass voices meet felt tines, porcelain keys and a dust tick. One track stays free and muted.",
+      "sha256": "a04be2fbfef818f09efb1e26990fce666f2fc005878fc0afed9ec60b6440d782"
+    },
+    {
+      "file": "Kiln-Palm-Circuit.json",
+      "name": "Kiln Palm Circuit",
+      "kind": "composition",
+      "parent": null,
+      "description": "A close circle of skin percussion, frame drum and linen shaker. One track stays free and muted; unmuting it may activate ECO.",
+      "sha256": "c80059c388962c7981d7777525b2563a165d1b534045b1bf223504dc45340ca8"
+    },
+    {
+      "file": "Reed-Choir-Dub-Parlour.json",
+      "name": "Reed Choir Dub Parlour",
+      "kind": "composition",
+      "parent": null,
+      "description": "Warm reed, choir and bass with eighth-note echoes and a soft drum pulse. One track stays free and muted.",
+      "sha256": "b21f4caab500534cfaa089e00103e3b7ae7893b32db58f0ea224c515eadf9352"
+    },
+    {
+      "file": "Slate-Bowl-Space-Motion.json",
+      "name": "Slate Bowl Space Motion",
+      "kind": "variant",
+      "parent": "Slate Bowl Nightfall",
+      "description": "The Slate Bowl composition with moving room sends.",
+      "sha256": "0d4f2103f010d19af399ac7edf069e5e62aba21756c68c93c0887cf478364763"
+    },
+    {
+      "file": "Walnut-Room-Motion.json",
+      "name": "Walnut Room Motion",
+      "kind": "variant",
+      "parent": "Walnut Pebble Lanterns",
+      "description": "The Walnut composition with moving room sends.",
+      "sha256": "1a818717f2785aeab1684fde4d66c843b17b6aa5282c0e5622c6680415f5f910"
+    },
+    {
+      "file": "Black-Rosin-Cistern-Space.json",
+      "name": "Rosin Cistern Space",
+      "kind": "variant",
+      "parent": "Black Rosin Cistern",
+      "description": "The Rosin composition with slow reverb-send modulation.",
+      "sha256": "04c4f3412d7eaaa4de8fcea85695d453a082a5ad5f6687fac590edfd6336fb86"
+    },
+    {
+      "file": "Reed-Choir-Dub-Parlour-Space.json",
+      "name": "Reed Choir Dub Space",
+      "kind": "variant",
+      "parent": "Reed Choir Dub Parlour",
+      "description": "The Dub composition with independent echo and reverb-send modulation.",
+      "sha256": "90cdee88ee0e290f23a810b3dec0842314a051e9cc97dc3daca5752f03fe64e4"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ wait 400
 said K1: Sleep off / 15-120 min
 where
 wait 400
-said K4: Level Match on / off
+said K4: Level Match +6 dB / original
 where
 wait 400
 shot help-night.png
@@ -36,7 +36,7 @@ wait 400
 said AIR / CHARACTER
 where
 wait 400
-said K3: Tempo range /1 /2 /4 /8
+said K3: Tempo range /1 to /32
 where
 wait 400
 shot help-air.png

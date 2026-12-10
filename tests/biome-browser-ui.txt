@@ -17,7 +17,7 @@ expect browse_biome 1
 tap REC
 expect browse_favorite 1
 spin K1 63
-spin K1 -2
+spin K1 -3
 expect browse_biome 1
 expect browse_favorite 1
 wait 1500
@@ -50,7 +50,7 @@ expect velocity_touch 35
 tap HOME
 tap HOME
 spin K1 63
-spin K1 -2
+spin K1 -3
 expect browse_biome 1
 expect browse_favorite 1
 tap SEL
@@ -76,7 +76,7 @@ expect velocity_touch 0
 tap HOME
 tap HOME
 spin K1 63
-spin K1 -2
+spin K1 -3
 expect browse_biome -1
 tap GLO
 expect page 18

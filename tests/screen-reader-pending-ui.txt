@@ -1,0 +1,72 @@
+#2.5: actual unsaved-change modal, including reader reconnect and User Biome.
+#Host simulator only; UserBank below belongs only to isolated native test flash.
+wait 3400
+page 11
+listen
+wait 300
+said K1 MOTION
+level 0 701
+wait 150
+expect unsaved 1
+scene 9
+wait 300
+expect pending_biome 9
+expect biome 0
+said KEEP YOUR CHANGES?
+where
+wait 300
+said Still Water
+where
+wait 300
+said HOME keeps editing. SAVE opens User Banks. Release any held SEL. A fresh SEL press discards edits and loads.
+wait 400
+said_none
+bye
+listen
+wait 300
+said KEEP YOUR CHANGES?
+tap HOME
+wait 200
+expect pending_biome -1
+expect biome 0
+expect unsaved 1
+scene 9
+wait 300
+said KEEP YOUR CHANGES?
+tap SEL
+wait 300
+expect biome 9
+expect pending_biome -1
+expect unsaved 0
+where
+wait 200
+unsaid KEEP YOUR CHANGES?
+#One simulator-only save; the original device is never addressed by this script.
+page 18
+tap SAVE
+wait 200
+said USER SLOT SAVED
+level 0 702
+wait 150
+expect unsaved 1
+spin K3 1
+wait 300
+expect bank_pending 0
+said KEEP YOUR CHANGES?
+where
+wait 300
+said Load selected User Biome?
+tap HOME
+wait 200
+expect bank_pending -1
+expect unsaved 1
+page 18
+spin K3 1
+wait 300
+expect bank_pending 0
+said KEEP YOUR CHANGES?
+tap SEL
+wait 300
+expect bank_pending -1
+expect unsaved 0
+said USER SLOT LOADED

@@ -1,0 +1,64 @@
+wait 3400
+listen
+wait 300
+journey 17 0 0
+wait 30
+pages_reset
+tap FX
+tap FX
+tap FX
+expect page 14
+tap FX
+expect page 47
+spin K1 1
+spin K2 1
+wait 150
+expect room_hold 1
+expect shimmer2 1
+expect led_buttons 3
+where
+wait 400
+said K1 ROOM HOLD HOLD. K2 SHIMMER 2 FIFTH UP
+shot Dream-Space-Hold.png
+press SEL
+wait 1200
+expect help 1
+release SEL
+wait 50
+expect room_hold 1
+expect page 47
+shot Dream-Space-Help.png
+tap SEL
+expect help -1
+expect room_hold 1
+tap SEL
+expect room_hold 0
+expect led_buttons 1
+spin K2 1
+wait 150
+expect shimmer2 2
+press FX
+wait 1200
+expect help 0
+release FX
+wait 50
+expect page 47
+tap FX
+expect help -1
+expect page 47
+tap FX
+expect page 46
+press FX
+wait 100
+spin SELECT -1
+expect page 47
+spin SELECT -1
+expect page 14
+spin SELECT 1
+expect page 47
+release FX
+expect page 47
+expect help -1
+expect patch_valid 1
+expect queue_drops 0
+expect invalid 0

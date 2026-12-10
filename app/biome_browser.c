@@ -51,8 +51,9 @@ static int browse_matches(int id){
  if(id<0)return 0;
  if(!browse_filter)return 1;
  if(browse_filter==(int)md_biome_family_count()+1)return biome_favorite(id);
- if(browse_filter==(int)md_biome_family_count()+2)return id>=MD_VOICES_FIRST_BIOME;
- if(browse_filter==(int)md_biome_family_count()+3)return browse_is_recent(id);
+ if(browse_filter==(int)md_biome_family_count()+2)return id>=MD_V24_BIOMES&&id<MD_BIOMES;
+ if(browse_filter==(int)md_biome_family_count()+3)return id>=MD_VOICES_FIRST_BIOME&&id<MD_V24_BIOMES;
+ if(browse_filter==(int)md_biome_family_count()+4)return browse_is_recent(id);
  return md_biome_family_index(id)==browse_filter-1;
 }
 
@@ -74,7 +75,7 @@ static void browse_open(int current){
 
 static void browse_change_filter(int delta){
  const int current=browse_biome();
- browse_filter=clamp(browse_filter+delta,0,(int)md_biome_family_count()+3);
+ browse_filter=clamp(browse_filter+delta,0,(int)md_biome_family_count()+4);
  browse_open(current);
 }
 
@@ -128,8 +129,9 @@ static void draw_biome_browser(uint16_t color){
  const int live_id=display_static_frame[0]?(int)(display_static_frame[2]&511u)-1:md_state()->biome_id;
  const char *filter=browse_filter==0?"ALL":
   browse_filter==(int)md_biome_family_count()+1?"FAVORITES":
-  browse_filter==(int)md_biome_family_count()+2?"NEW IN 2.4":
-  browse_filter==(int)md_biome_family_count()+3?"RECENT":
+  browse_filter==(int)md_biome_family_count()+2?"NEW IN 2.5":
+  browse_filter==(int)md_biome_family_count()+3?"NEW IN 2.4":
+  browse_filter==(int)md_biome_family_count()+4?"RECENT":
   md_biome_family_name((unsigned)(browse_filter-1));
  cv_text(11,7,&FONT_M,"BIOMES",MD_INK);
  {/* 2.4: the place in the list, and a star when the loaded Biome has been changed */
@@ -141,6 +143,7 @@ static void draw_biome_browser(uint16_t color){
  }
  cv_rect(10,39,220,1,color);
  cv_text(11,49,&FONT_XS,"K1 FILTER",MD_DIM);
+ reader_card("K1 FILTER",filter);
  atlas_text(88,46,143,&FONT_H,filter,color);
  md_biome_card card;
  if(md_biome_card_info(id,&card)){

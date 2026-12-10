@@ -114,6 +114,14 @@ expect tempo_range 0
 spin K3 2
 expect tempo_range 2
 spin K3 9
+expect tempo_range 5
+expect tempo_hundredths 238
+expect tempo_tenths 24
+expect tempo_now 2
+spin K3 -1
+expect tempo_range 4
+expect tempo_hundredths 475
+spin K3 -1
 expect tempo_range 3
 expect tempo_tenths 95
 expect tempo_now 9

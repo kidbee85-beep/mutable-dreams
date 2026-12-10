@@ -153,7 +153,11 @@ static void render_into(std::vector<float> &out, unsigned frames, unsigned chunk
 }
 static void select_biome(int id) {
  md_init();
- /* QA_AIR=0..3, QA_CHORUS=0/1, QA_TEMPO=0..3, QA_VINTAGE=0..2 switch the 2.4 finish settings on for a whole `biomes` run (the other modes set them themselves) */
+ // Factory trim generation needs a truly untrimmed capture. Default stays ON.
+ if(const char *match=getenv("QA_LEVEL_MATCH")){
+  assert(!strcmp(match,"0")||!strcmp(match,"1"));md_set_level_match(*match=='1');
+ }
+ /* QA_AIR=0..3, QA_CHORUS=0/1, QA_TEMPO=0..5, QA_VINTAGE=0..2 switch the 2.4 finish settings on for a whole `biomes` run (the other modes set them themselves) */
  if (getenv("QA_AIR")) md_set_air(atoi(getenv("QA_AIR")));
  if (getenv("QA_CHORUS")) md_set_chorus(atoi(getenv("QA_CHORUS")));
  if (getenv("QA_TEMPO")) md_set_tempo_shift(atoi(getenv("QA_TEMPO")));

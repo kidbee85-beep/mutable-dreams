@@ -1765,6 +1765,9 @@ static int sim_backup(const char *path)
     fclose(f);
     return 0;
 }
+#ifdef APP_BACKUP_BUF
+extern uint8_t APP_BACKUP_BUF[];
+#endif
 static int sim_restore_image(size_t n)            /* sim_img's n bytes: 0, or backup.c's RS_E_*: 10 playing, 3 the head, 4..6 damaged */
 {
     size_t pos = 16;
@@ -1774,13 +1777,24 @@ static int sim_restore_image(size_t n)            /* sim_img's n bytes: 0, or ba
         (uint32_t)(sim_img[4] | sim_img[5] << 8) != APP_BACKUP_VERSION || sim_img[6] != SIM_NOBJ ||
         sim_rd32(sim_img + 12) != sim_crc32(0, sim_img, 12))
         return 3;
+#ifdef APP_BACKUP_BUF
+    app_panic();                                  /* device/unity.c rs_begin(): the app's sounds stopped, BEFORE the first byte of the lent buffer */
+#endif
     for (int i = 0; i < SIM_NOBJ; i++) {          /* all checked before anything changes */
         const uint8_t *r = sim_img + pos;
         uint32_t len = r[2] | r[3] << 8;
         if (pos + 8 + len + 4 > n || (uint32_t)(r[0] | r[1] << 8) != sim_objs[i] || len > PLAT_STORE_MAX)
             return 4;
+#ifdef APP_BACKUP_BUF
+        /* As device/backup.c's first pass: the record's payload lands in the app's lent buffer (APP_BACKUP_BUF) BEFORE its CRC is
+         * checked, so a refused restore leaves that buffer overwritten too (plat.h). Modelled here, not the real restore_rx. */
+        memcpy(APP_BACKUP_BUF, r + 8, len);
+        if (sim_rd32(r + 4) != sim_crc32(0, APP_BACKUP_BUF, len))
+            return 5;
+#else
         if (sim_rd32(r + 4) != sim_crc32(0, r + 8, len))
             return 5;
+#endif
         pos += 8 + len;
     }
     if (pos + 4 != n || sim_rd32(sim_img + pos) != sim_crc32(0, sim_img, pos))

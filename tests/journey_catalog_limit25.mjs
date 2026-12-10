@@ -1,0 +1,11 @@
+// Match the editable Journey source range to the actual portable arranger command.
+import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');const header=fs.readFileSync(path.join(root,'app/dsp/dreams.h'),'utf8');const limit=Number(header.match(/MD_V21_BIOMES=(\d+)/)[1]);const catalog=JSON.parse(fs.readFileSync(path.join(root,'presets/catalog.json'),'utf8'));
+let Processor;const messages=[];globalThis.currentTime=0;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage:m=>messages.push(m)};}};globalThis.registerProcessor=(_n,p)=>Processor=p;
+vm.runInThisContext(fs.readFileSync(path.join(root,'web/app_worklet.js'),'utf8'));vm.runInThisContext(fs.readFileSync(path.join(root,'web/worklet.js'),'utf8').replace('import "./app_worklet.js";',''));
+const f=new Processor();await f.onMessage({type:'load',wasm:fs.readFileSync(path.join(process.env.MD_BUILD_ROOT,'wasm/dreams.wasm')),master:0,store:{}});const out=[[new Float32Array(128),new Float32Array(128)]];
+function render(n=40){for(let i=0;i<n;i++){currentTime+=128/44100;f.process([],out);assert(out[0].every(c=>c.every(Number.isFinite)));}if(messages.length>400)messages.splice(0,200);}
+render(1200);await f.onMessage({type:'app',cmd:'page',v:31});render();
+const rows=[];for(const requested of [-1,0,limit-1,limit,catalog.biomes.length-1]){await f.onMessage({type:'app',cmd:'command',c:130,t:0,v:requested});render();const actual=f.ex.dream_raw_knob(31,0,2);rows.push({requested,actual});assert.equal(actual,requested<0?-1:Math.min(requested,limit-1));}
+const html=fs.readFileSync(path.join(root,'web/index.html'),'utf8');const c=vm.createContext({CATALOG:catalog});vm.runInContext(html.slice(html.indexOf('const controlDefs='),html.indexOf('function macroUI(')),c);const offered=vm.runInContext('controlDefs[31][2][2]',c);
+console.log(JSON.stringify({firmware_portable_factory_count:limit,web_maximum:offered,command_results:rows}));assert.equal(offered,limit-1,'Do not offer factory references that the actual Journey command clamps');console.log('PASS actual WASM Journey/Home command boundaries agree with Web source range; newer worlds remain usable as the complete home Biome.');
