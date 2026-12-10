@@ -6,6 +6,8 @@ A musical garden for the M-VAVE FM-1, created by **Kid Bunka**. Six freely assig
 
 [Play, edit and install](https://kidbee85-beep.github.io/mutable-dreams/) · [Download 2.5](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.5) · [English update guide](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.5-Update-Guide-EN.pdf) · [Changes](Release-Notes-2.5.md) · [Build](BUILDING-2.5.md)
 
+[Watch the 2.5 film](https://youtu.be/_3TBdvZZluI) · [YouTube Short](https://youtube.com/shorts/ppaAtbSpuJk) · [Instagram Reel](https://www.instagram.com/mutabledreams/reel/Dgw1nPlSILC/) · [TikTok](https://www.tiktok.com/@kid.bunka/video/7717606278406835479)
+
 ## New in 2.5
 
 - Twelve new factory Biomes: eight Night Worlds and four Day Worlds, plus six downloadable compositions with four labelled variants.
