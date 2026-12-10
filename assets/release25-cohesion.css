@@ -1,0 +1,37 @@
+/* One Night Garden visual language across current and earlier chapters. */
+.md-project{--media-bg:#080f17;--media-line:#aaceb840;--card-bg:#101b25;--card-radius:24px 7px 24px 7px}
+.md-project h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;line-height:1.14}
+.md-project h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.02em}
+.md-project .section-head{max-width:740px}.md-project .section-head .eyebrow{color:var(--mint)}
+.md-project .release22{border-color:var(--line)}
+.md-project .release22-card,.md-project .release22-card:nth-child(n){background:linear-gradient(135deg,#12221f80,transparent 70%),var(--card-bg);border:1px solid var(--media-line);border-radius:var(--card-radius);box-shadow:none}
+.md-project .release22-card{grid-template-columns:240px minmax(0,1fr);padding:28px;gap:32px}
+.md-media-frame{margin:0;padding:12px;background:var(--media-bg);border:1px solid var(--media-line);border-radius:16px 5px 16px 5px;min-width:0}
+.md-project .md-device-screen img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;border-radius:4px;max-width:240px;margin:auto}
+.md-media-frame figcaption,.md-project .tour-screen figcaption,.md-project .md-film-preview figcaption,.md-project #mpc figcaption{color:var(--muted);font-size:.7rem;line-height:1.5;letter-spacing:.025em;text-align:center;padding-top:10px}
+.md-project .tour-screen{background:var(--media-bg);border:1px solid var(--media-line);border-radius:16px 5px 16px 5px;padding:12px;max-width:264px}
+.md-project .listen-grid article{border:1px solid var(--media-line);border-radius:var(--card-radius);background:var(--card-bg);padding:24px}
+.md-project .listen-grid article:nth-child(n){border-top-color:var(--media-line)}
+.md-project .listen-grid img{width:240px;max-width:100%;aspect-ratio:1;object-fit:contain;padding:12px;background:var(--media-bg);border:1px solid var(--media-line);border-radius:16px 5px 16px 5px;image-rendering:pixelated}
+.md-project .step{background:var(--card-bg);border-color:var(--media-line);border-radius:var(--card-radius)}
+.md-project .film video,.md-project .film iframe,.md-project .release22-film video,.md-project .md-film-preview,.md-project #performance-garden figure,.md-project #mpc figure{border:1px solid var(--media-line);border-radius:var(--card-radius);background:var(--media-bg);overflow:hidden;box-shadow:none}
+.md-project .film video,.md-project .release22-film video{border-radius:var(--card-radius)!important;aspect-ratio:16/9;object-fit:contain}
+.md-project .md-film-preview img{width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+.md-project .md-film-preview figcaption,.md-project #mpc figcaption{padding:12px 16px}
+.md-project #mpc figure img{border-radius:0!important;width:100%;height:auto;object-fit:contain}
+.md-project #performance-garden figure img{object-fit:contain}
+.md-project .md-release-archive{border-block:1px solid var(--line);margin-block:2rem 4rem;padding-block:1.2rem}
+.md-project .md-release-archive summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:.4rem 1rem;position:relative;list-style:none;padding:12px 48px 12px 0;min-height:64px}
+.md-project .md-release-archive summary::-webkit-details-marker{display:none}
+.md-project .md-release-archive summary::after{content:'+';position:absolute;right:8px;top:22px;color:var(--mint);font-size:1.8rem;line-height:1}
+.md-project .md-release-archive[open] summary::after{content:'−'}
+.md-project .md-release-archive summary .eyebrow{grid-column:1/-1;margin:0}
+.md-project .md-release-archive summary strong{font:400 clamp(1.5rem,4vw,2rem)/1.2 Georgia,serif;color:var(--ink)}
+.md-project .md-release-archive summary>span:last-child{font-size:.8rem;color:var(--muted);align-self:end}
+.md-project .md-release-archive summary:focus-visible{outline:2px solid var(--gold);outline-offset:6px}
+.md-project .md-archive-content>.wrap{width:100%}.md-project .md-archive-content>.release22:first-child{border-top:0}
+.md-project .md-archive-content .release22{padding-block:3rem}
+@media(max-width:760px){.md-project .release22-card{grid-template-columns:1fr;padding:20px;gap:22px}.md-project .md-device-screen{width:min(100%,240px);justify-self:center}.md-project .release22-card .dream-space-art{width:100%}.md-project .md-release-archive summary{grid-template-columns:1fr}.md-project .md-release-archive summary>span:last-child{grid-column:1}}
+@media(prefers-reduced-motion:reduce){.md-project *{scroll-behavior:auto!important}}
+
+.md-film-launch{position:relative;display:block;width:100%;padding:0;border:0;border-radius:18px;background:#080d15;color:#f9f7ec;overflow:hidden;cursor:pointer}.md-film-launch img{display:block;width:100%;height:auto}.md-film-play{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);padding:.7rem 1.2rem;border:1px solid #aaceb8;border-radius:999px;background:#10211df2;font:600 1rem Arial,sans-serif;white-space:nowrap}.md-film-launch:hover .md-film-play,.md-film-launch:focus-visible .md-film-play{background:#aaceb8;color:#080d15}.md-film-launch:focus-visible{outline:3px solid #ddc395;outline-offset:4px}

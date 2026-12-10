@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play the space · Mutable Dreams MIDI recipes</title><style>
+:root{color-scheme:light;--paper:#f2eee5;--ink:#273d35;--muted:#52665c;--line:#c6cfc0;--sage:#dfe9da;--coral:#a25249}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 95% 0%,#eacdc44d,transparent 45%),var(--paper);color:var(--ink);font:17px/1.7 system-ui,sans-serif}
+main{max-width:880px;margin:auto;padding:30px 28px 65px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px;font-size:13px}a{color:#315e49;text-underline-offset:4px}a:focus-visible,summary:focus-visible{outline:3px solid var(--coral);outline-offset:5px}
+.hero{padding:38px 0 22px}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--coral)}h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-style:italic;letter-spacing:-.05em;font-size:clamp(48px,9vw,76px);line-height:1.05;margin:12px 0 20px}h2{font-size:30px;line-height:1.25;margin:0 0 12px}.lead{font-size:20px;max-width:660px}.hint,small{font-size:14px;color:var(--muted)}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:24px 8px;background:#f8f7efb0;font-size:14px}.flow b{padding:4px 8px;background:var(--sage);border-radius:10px}.steps{padding:0;list-style:none;counter-reset:step}.steps>li{counter-increment:step;position:relative;border-top:1px solid var(--line);padding:30px 0 20px 58px}.steps>li:before{content:counter(step);position:absolute;left:0;top:31px;width:36px;height:36px;border-radius:50%;border:1px solid #8da78f;text-align:center;line-height:34px;color:#45694f;font-family:Georgia,serif;font-size:23px}p{margin:0 0 16px}.controls{margin:20px 0;width:100%;border-collapse:collapse;font-size:15px}.controls th,.controls td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.controls th{font-weight:650;white-space:nowrap}.controls caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:10px}.note{border-left:3px solid #a87b6d;background:#eee3d7;padding:15px 19px;margin:20px 0}.note p:last-child{margin:0}
+section{border-top:1px solid var(--line);padding:28px 0 8px}details{border-bottom:1px solid var(--line);padding:15px 0}summary{cursor:pointer;font-weight:600}details p{margin:12px 0 3px}footer{margin-top:30px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}@media(max-width:540px){main{padding:22px 18px 45px}.steps>li{padding-left:0;padding-top:76px}.steps>li:before{top:26px}.lead{font-size:18px}.controls{font-size:14px}.controls th,.controls td{padding:10px 6px}}
+
+label{display:block;font-size:14px;color:var(--muted)}select{font:inherit;max-width:100%;margin:6px 0 18px;padding:10px 14px;color:var(--ink);background:#f8f7ef;border:1px solid #829b86;border-radius:12px}select:focus-visible{outline:3px solid var(--coral);outline-offset:3px}.recipe-grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}.controls td:first-child{white-space:nowrap}.setup{padding:18px;border-radius:18px;background:var(--sage)}@media(max-width:540px){.recipe-grid{grid-template-columns:1fr}.controls{font-size:13px}}</style></head><body><main>
+<header><a href="Mutable-Dreams-2.5.html#editor">Mutable Dreams · Web Studio</a><span>A companion for your controller</span></header>
+<div class="hero"><p class="eyebrow">MIDI performance · FM-1 &amp; browser</p><h1>Play the space.</h1><p class="lead">A few controls can turn a Biome into a live instrument. Choose a recipe, learn one gesture at a time, then make it your own.</p><p class="hint">Keep your existing instrument tab open. This guide prepares a control plan; it sends no MIDI and changes no assignments.</p></div>
+<div class="recipe-grid"><label>Choose a performance<select id="recipe"></select></label><label>Selected voice<select id="track" aria-describedby="track-note"></select></label></div><p class="hint" id="track-note">Track numbers are 1–6. Global macro and Drift targets affect the whole Biome. Six-track fade assigns a different track to each fader.</p>
+<section aria-labelledby="recipe-title"><h2 id="recipe-title"></h2><p id="recipe-lead"></p><p class="setup" id="recipe-setup"></p><table class="controls"><caption>Example controller plan · USB input, channel 1, CC 70 onward. Learn can capture your controller’s actual channel and CC instead.</caption><thead><tr><th scope="col">Control</th><th scope="col">Learn target</th><th scope="col">Play it</th></tr></thead><tbody id="recipe-rows"></tbody></table><noscript><p>Enable JavaScript to choose a recipe, or open the <a href="MIDI-Guide.html">MIDI Learn guide</a> for the manual setup.</p></noscript></section>
+<ol class="steps"><li><h2>Choose a free slot.</h2><p>Open <strong>GLO → MIDI Learn</strong>. Hold GLO and turn SELECT to find the page, or use SEL + OCT− / OCT+ to move backwards / forwards. Long-hold GLO for help on the current page.</p><p>Use K1 to choose an unused slot, K2 for the recipe’s TARGET and K3 for its TRACK. Keep existing assignments: use another free slot rather than overwriting one. There are sixteen global slots.</p></li>
+<li><h2>Learn one gesture.</h2><p>Turn K4 towards ARM, then move the controller knob or fader once. Learn captures its input, MIDI channel and CC. The first captured message assigns it without changing the sound. Arming times out after about twenty seconds; re-arm if needed.</p><p>Repeat in another free slot for each row. The CC numbers in the table are examples for programmable controllers, not a requirement. A repeated assignment on the same input, channel and CC replaces its previous matching assignment.</p></li>
+<li><h2>Pick up, then play.</h2><p>Move the control slowly to the sound’s current value, or cross it from one side to the other. Pickup keeps the first movement from jumping to an unrelated setting. A new Biome, a change on the instrument, or reconnecting the controller can require pickup again.</p><p>Open <strong>GLO → MIDI Map</strong> to check the slot’s input, channel, CC and On/Off state. Test one control at a time before starting a performance. Lower sends gradually; the shared echo and room can keep sounding after their input is reduced.</p></li></ol>
+<section><h2>Keep your bearings.</h2><details><summary>A knob does nothing.</summary><p>Check that the assignment is On and matches the actual input and channel. Move slowly through the current value for pickup. Macro and Drift controls are global; track sends need a sounding track. Frozen tape ignores fresh input until you unfreeze it. Drift needs two captured scenes and Depth above zero.</p></details><details><summary>Which messages can I learn?</summary><p>Learn accepts continuous CC 1–119, except CC 6, 32–63, 64 and 96–101, which retain their MIDI protocol roles. CC 70–75 are suitable example numbers. Notes, pitch bend, sustain, clock and transport keep their normal roles.</p></details><details><summary>Can I map Echo Wow, feedback or Shimmer here?</summary><p>The current twelve Learn targets cover four global macros, track Level, Cutoff, Pan, Grain Send, Delay Send, Room Send, Drift Position and Drift Depth. Echo Wow, echo feedback and the global Shimmer choice use their instrument or editor controls. They are not additional Learn targets.</p></details><details><summary>Where are the assignments saved?</summary><p>MIDI Learn assignments are global controller preferences, separate from a Biome’s sound settings. To keep a hardware setup across a restart, stop playback, use internal clock and press SAVE from MIDI Learn. This also saves the current project, so keep or export the musical state you want first. A Biome JSON does not include them. Browser and FM-1 keep their own banks and preferences. Keep a full bank backup of saved preferences when transferring a setup.</p></details><details><summary>Which audio am I hearing?</summary><p>In browser mode, MIDI plays the browser instrument. When FM-1 is connected for live editing, its own audio is the source: listen to or record the FM-1. USB audio channels 1–2 carry the shared stereo effects; channels 3–8 are the six dry tracks.</p></details></section>
+<footer>Mutable Dreams by <strong>Kid Bunka</strong> · Private 2.5 controller companion. These recipes use the existing Learn and pickup engine; they do not add new controller targets.</footer>
+<script type="application/json" id="recipes-data">[
+ {
+  "id": "dub",
+  "name": "Dub Room · four knobs",
+  "lead": "Keep the dry note clear, send a short phrase into the echo, then let the room bloom behind it.",
+  "setup": "Choose a Biome with a sounding melodic track. On FX → Shared Space, begin with a modest echo feedback and return. Leave Master at a comfortable level.",
+  "rows": [
+   {
+    "target": 5,
+    "label": "CUTOFF",
+    "role": "Shade the selected voice before feeding the effects."
+   },
+   {
+    "target": 8,
+    "label": "DELAY SEND",
+    "role": "Throw a phrase into the shared echo; return the send to zero and let the repeats finish."
+   },
+   {
+    "target": 9,
+    "label": "ROOM SEND",
+    "role": "Move this voice from close and dry to a longer room."
+   },
+   {
+    "target": 7,
+    "label": "GRAIN SEND",
+    "role": "Feed a little of the voice into the shared tape."
+   }
+  ]
+ },
+ {
+  "id": "cloud",
+  "name": "Cloud Hands · four knobs",
+  "lead": "Fill the tape, freeze a moment, and play the contrast between a steady voice and a moving cloud.",
+  "setup": "Play a Biome with Freeze off and feed a sounding track into the grain tape for a few seconds. Use the FM-1 or Web Studio Freeze control to hold it. Grain Size and Position remain on the Grain page or their two LFO targets.",
+  "rows": [
+   {
+    "target": 7,
+    "label": "GRAIN SEND",
+    "role": "Choose how much of this voice enters the tape while Freeze is off."
+   },
+   {
+    "target": 3,
+    "label": "SPACE",
+    "role": "Bring the shared cloud into the mix."
+   },
+   {
+    "target": 1,
+    "label": "MOTION",
+    "role": "Move the global motion macro gradually."
+   },
+   {
+    "target": 2,
+    "label": "COLOUR",
+    "role": "Shade the whole Biome with the global colour macro."
+   }
+  ]
+ },
+ {
+  "id": "drift",
+  "name": "Drift Passage · four knobs",
+  "lead": "Capture two related scenes, then travel between them while the same musical world keeps playing.",
+  "setup": "On FX → Drift Scenes capture A, change tone, filter, sends or level, then capture B. Choose manual Drift and raise its Depth gently. Position has no audible morph until both scenes are captured and Depth is above zero.",
+  "rows": [
+   {
+    "target": 10,
+    "label": "DRIFT POS",
+    "role": "Travel between captured A and B."
+   },
+   {
+    "target": 11,
+    "label": "DRIFT DEPTH",
+    "role": "Choose how far the captured controls may move."
+   },
+   {
+    "target": 2,
+    "label": "COLOUR",
+    "role": "Add a global colour gesture around that movement."
+   },
+   {
+    "target": 3,
+    "label": "SPACE",
+    "role": "Let the shared cloud arrive at the end of the passage."
+   }
+  ]
+ },
+ {
+  "id": "mixer",
+  "name": "Six-track fade · six faders",
+  "lead": "Bring independent voices in and out, leaving room for the tails of the shared effects.",
+  "setup": "Use a six-synth-voice Biome with Lo-Fi kit mode off. Keep Master low enough for the complete mix. A LEVEL fader controls one track, while Master remains your final listening control.",
+  "rows": [
+   {
+    "target": 4,
+    "track": 0,
+    "label": "LEVEL",
+    "role": "Fade track 1."
+   },
+   {
+    "target": 4,
+    "track": 1,
+    "label": "LEVEL",
+    "role": "Fade track 2."
+   },
+   {
+    "target": 4,
+    "track": 2,
+    "label": "LEVEL",
+    "role": "Fade track 3."
+   },
+   {
+    "target": 4,
+    "track": 3,
+    "label": "LEVEL",
+    "role": "Fade track 4."
+   },
+   {
+    "target": 4,
+    "track": 4,
+    "label": "LEVEL",
+    "role": "Fade track 5."
+   },
+   {
+    "target": 4,
+    "track": 5,
+    "label": "LEVEL",
+    "role": "Fade track 6."
+   }
+  ]
+ }
+]</script>
+<script>
+const recipes=JSON.parse(document.getElementById('recipes-data').textContent),pick=document.getElementById('recipe'),track=document.getElementById('track');
+for(const [i,r] of recipes.entries()){const o=document.createElement('option');o.value=i;o.textContent=r.name;pick.append(o);}
+for(let i=0;i<6;i++){const o=document.createElement('option');o.value=i;o.textContent='Track '+(i+1);track.append(o);}
+function showRecipe(){const r=recipes[+pick.value];track.disabled=r.id==='mixer';for(const [id,text] of [['recipe-title',r.name],['recipe-lead',r.lead],['recipe-setup',r.setup]])document.getElementById(id).textContent=text;const rows=document.getElementById('recipe-rows');rows.replaceChildren();r.rows.forEach((v,i)=>{const tr=document.createElement('tr'),scope=v.target<4||v.target>9?'global':'track '+((v.track??+track.value)+1);for(const text of ['CC '+(70+i),v.label+' · '+scope,v.role]){const td=document.createElement('td');td.textContent=text;tr.append(td);}rows.append(tr);});}
+pick.addEventListener('change',showRecipe);track.addEventListener('change',showRecipe);showRecipe();
+</script></main></body></html>
