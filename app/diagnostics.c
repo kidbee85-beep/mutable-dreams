@@ -101,8 +101,8 @@ int app_sysex(const uint8_t *p,uint32_t n){
   memcpy(raw,w,sizeof w);len=sizeof w;
  }
  else if(p[3]==21&&n==5){
-  /* Phrase Tools (bit 0), exact replay (bit 1), polarity (bit 2), clear slot (bit 3), grain LFO targets (bit 4), separate delay/reverb LFO targets (bit 5), Echo Wow (bit 6), Room Hold + Shimmer 2 (bit 7). */
-  const uint32_t features=255u;
+  /* Phrase Tools (bit 0), exact replay (bit 1), polarity (bit 2), clear slot (bit 3), grain LFO targets (bit 4), separate delay/reverb LFO targets (bit 5), Echo Wow (bit 6), Room Hold + Shimmer 2 (bit 7), physical bank-dialog guards (bit 8). */
+  const uint32_t features=511u;
   memcpy(raw,&features,sizeof features);len=sizeof features;
  }
 #if defined(FELUCCA_UAC) && FELUCCA_UAC

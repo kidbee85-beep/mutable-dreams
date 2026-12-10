@@ -20,6 +20,8 @@ ble_diag = false
 ble_midi_time = false
 backup = true
 mirror = true
+# Stock ST7789V voltage/gamma setup; newer-panel clock guard lives in base/device/lcd.c.
+lcd_panel = true
 usb_audio_in = true
 usb_audio_channels = 8
 usb_audio_out = false

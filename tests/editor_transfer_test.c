@@ -165,7 +165,7 @@ int main(void){
  uint8_t extended[10]={2,1,7,48,65,124,0,0,0,64};assert(wire(16,extended,10)==1);run_ms(10);assert(md_state()->journey.section[7].biome==65535);
  assert(!wire(16,extended,5));run_ms(10);assert(md_state()->journey.section[7].biome==176);assert(md_load(&initial));
  assert(!req(7,0,0)&&response_n==32);assert(!req(9,0,0)&&response_n==224);
- assert(!wire(21,NULL,0)&&hsx_n==13&&hsx_out[7]==1&&hsx_out[8]==127&&hsx_out[9]==0&&hsx_out[10]==0&&hsx_out[11]==0);
+ assert(!wire(21,NULL,0)&&hsx_n==13&&hsx_out[7]==1&&hsx_out[8]==127&&hsx_out[9]==1&&hsx_out[10]==0&&hsx_out[11]==0);
  /* A helper alone is insufficient: exercise the real SysEx dispatcher too. */
  uint8_t midi_track=0;assert(!wire(18,&midi_track,1));assert(!req(18,&midi_track,1)&&response_n==28);
  int32_t midi_state[7];memcpy(midi_state,response,28);assert(midi_state[0]==-1&&midi_state[1]==0&&midi_state[2]==1000&&midi_state[3]==0);

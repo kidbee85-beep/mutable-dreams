@@ -23,7 +23,7 @@ for(const [name,source] of [['module',fs.readFileSync(path.join(root,'web/device
  const le=n=>[n&255,n>>>8&255,n>>>16&255,n>>>24&255];
  try{
   Device.prototype.call=async function(cmd){if(cmd===7)return Uint8Array.from([1,12,2604,48,16,64,664,312].flatMap(le));if(cmd===21){if(this.link.features===undefined){const e=Error('Unsupported');e.status=1;throw e;}return Uint8Array.from(le(this.link.features));}throw Error('Unexpected request');};Device.prototype.remote=async()=>{};
-  for(const features of [undefined,0,127,128,255]){const link={features,close(){}};PB.find=async()=>({link,id:'FM-1_710020500'});const d=await Device.connect({});assert.equal(d.creativeSpace,!!(features&128));assert.equal(d.echoWow,!!(features&64));}
+  for(const features of [undefined,0,127,128,255,256,511]){const link={features,close(){}};PB.find=async()=>({link,id:'FM-1_710020500'});const d=await Device.connect({});assert.equal(d.creativeSpace,!!(features&128));assert.equal(d.echoWow,!!(features&64));assert.equal(d.bankDialogs,!!(features&256));}
  }finally{Device.prototype.call=original.call;Device.prototype.remote=original.remote;PB.find=original.find;}
  for(const supported of [false,true]){
   const d=new Device({lost:false},'FM-1');Object.assign(d,{schema:12,phraseExpression:true,creativeSpace:supported});const sent=[];d._call=async(cmd,p)=>{sent.push([cmd,Array.from(p)]);return [];};

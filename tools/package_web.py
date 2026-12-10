@@ -4,13 +4,17 @@ import base64,json,sys,shutil,os,re,hashlib
 from html.parser import HTMLParser
 from urllib.parse import urlsplit,urljoin,unquote
 import html
-R=Path(__file__).resolve().parents[1];out=Path(sys.argv[1]);out.parent.mkdir(parents=True,exist_ok=True)
+R=Path(__file__).resolve().parents[1];out=Path(sys.argv[1]);
+if out.resolve().is_relative_to(R.resolve()):raise SystemExit('Export must be outside the source repository')
+out.parent.mkdir(parents=True,exist_ok=True)
 s=(R/'web/index.html').read_text();w=(R/'web/app_worklet.js').read_text()+(R/'web/worklet.js').read_text().replace('import "./app_worklet.js";','')
 catalog=(R/'presets/catalog.json').read_text();counts=json.loads(catalog)
 s=s.replace('__MUSICAL_BIOMES__',str(len(counts['biomes'])-1)).replace('__TONE_COUNT__',str(len(counts['tones'])))
 s=s.replace('__RANGE_CONTROLS__',(R/'web/range-controls.js').read_text())
 s=s.replace('__PATCH_PREVIEW__',(R/'web/patch-preview.js').read_text())
 s=s.replace('__TONE_FILTER__',(R/'web/tone-filter.js').read_text())
+assert s.count('__MD_BRAND__')==1,'WebStudio brand placeholder must occur once'
+s=s.replace('__MD_BRAND__',(R/'web/md-brand.css').read_text())
 extra_catalog=json.loads((R/'presets/extra-biomes/catalog.json').read_text());extra_worlds=[]
 for entry in extra_catalog['biomes']:
  source=(R/'presets/extra-biomes'/entry['file']).resolve()
@@ -32,6 +36,14 @@ for relative in sorted(linked):
   raise SystemExit('Missing or external site asset: '+relative)
  if not target.resolve().is_relative_to(out.parent.resolve()):
   raise SystemExit('Export asset leaves destination: '+relative)
+ target.parent.mkdir(parents=True,exist_ok=True)
+ if source!=target.resolve():shutil.copy2(source,target)
+# Local typography, its licence, and the existing botanical photograph are
+# part of the Studio's design, including offline candidate packages.
+for relative in ('assets/TitilliumWeb-Regular.ttf','assets/TitilliumWeb-SemiBold.ttf','assets/OFL-TitilliumWeb.txt','radio-fern.jpg'):
+ source=(R/relative).resolve();target=out.parent/relative
+ if not source.is_relative_to(R.resolve()) or not source.is_file():
+  raise SystemExit('Missing Studio design asset: '+relative)
  target.parent.mkdir(parents=True,exist_ok=True)
  if source!=target.resolve():shutil.copy2(source,target)
 out.write_text(s);print(out)
@@ -78,7 +90,7 @@ if '--public-links' in sys.argv:
   edits=[]
   class References(HTMLParser):
    def handle_starttag(self,tag,attrs):
-    if tag not in ('a','img','audio','video','source','link','script'):return
+    if tag not in ('a','img','audio','video','source','track','iframe','link','script'):return
     raw=self.get_starttag_text();line,col=self.getpos();offset=starts[line-1]+col
     if tag=='script' and dict(attrs).get('src')=='assets/radio-player.js':
      at=offset+raw.rfind('>');edits.append((at,at,' data-support-base="'+public+'"'))

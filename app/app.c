@@ -24,6 +24,7 @@ enum { LIVE_ATLAS, LIVE_TRACKS, LIVE_BROWSER, LIVE_LIST, LIVE_STAGE, LIVE_VIEW_C
 static struct { int page,track,help,dirty,octave; uint32_t btn,keys,down[NB],held,frame_at,frame_wait; char msg[32]; uint32_t msg_start; uint8_t live_view; } dream_ui;
 static int dream_store_hold;static int bank_pending=-1,bank_allow_load;
 static int confirm_pending_seen=-1;
+static uint32_t confirm_bank_serial_seen;
 static uint8_t keyboard_track[27],keyboard_note[27];
 static volatile int dream_reloading,ble_link_lost;
 static int usb_awake;
@@ -221,7 +222,7 @@ static int md_context_help(void){
  return (p==MIXER&&b==B_EDIT)||((p==BASSLINE||p==PHRASE)&&b==B_SEQ)||
         ((p==DREAM_SPACE&&(b==B_FX||b==B_SEL)))||
         ((p==SPACE||p==ECHO_PAGE||p==MODULATION||(p==LFO_ROUTE||p==LFO_ROUTE2))&&b==B_FX)||
-        ((p==MIDI||p==BANKS||p==USB_AUDIO)&&b==B_GLO)||(p==BANKS&&b==B_SAVE)||((p==SEQUENCE||p==STEP_DETAIL||p==SEQ_FLOW)&&(b==B_SEQ||b==B_REC))||(p==PROGRESSION&&b==B_GLO)||(p==CLOUD&&b==B_FX)||((p>=JOURNEY&&p<=JOURNEY_KEEP)&&b==B_SEQ)||((p==MIDI_LEARN||p==MIDI_MAP)&&(b==B_GLO||b==B_REC))||((p>=LIVING_LINKS&&p<=DRIFT_SCENES)&&(b==B_FX||b==B_REC))||
+        ((p==MIDI||p==BANKS||p==USB_AUDIO)&&b==B_GLO)||(p==BANKS&&(b==B_SAVE||b==B_REC||b==B_SEL))||((p==SEQUENCE||p==STEP_DETAIL||p==SEQ_FLOW)&&(b==B_SEQ||b==B_REC))||(p==PROGRESSION&&b==B_GLO)||(p==CLOUD&&b==B_FX)||((p>=JOURNEY&&p<=JOURNEY_KEEP)&&b==B_SEQ)||((p==MIDI_LEARN||p==MIDI_MAP)&&(b==B_GLO||b==B_REC))||((p>=LIVING_LINKS&&p<=DRIFT_SCENES)&&(b==B_FX||b==B_REC))||
         ((p==SEQ_GRID||p==SEQ_TOOLS||p==SEQ_RULES)&&(b==B_SEQ||b==B_SEL||b==B_REC||b==B_ENV));
 }
 static int dream_cmd(int c,int t,int v){if(c==MD_MIDI_ROUTE)v=clamp(v,0,16);if(c==MD_MIDI_MACRO)v=clamp(v,0,1);uint32_t f=plat_lock();int r=md_command(c,t,v);const int journey_blocked=!r&&md_command_valid(c)&&!md_command_allowed(c)&&md_journey_active();plat_unlock(f);if(journey_blocked)app_say("STOP JOURNEY TO EDIT","");   /* a refusal for another reason (full queue of an allowed command, Dream, invalid) says nothing */if(r&&c==MD_MIDI_ROUTE&&t>=0&&t<6)dream_prefs.midi_route[t]=v;if(r&&c==MD_MIDI_MACRO)dream_prefs.midi_macro=v;return r;}
@@ -229,6 +230,7 @@ static int dream_install(const void *,unsigned);
 static int dream_install_edit(const void *,unsigned);
 static int dream_install_user(const void *,unsigned,int);
 static void midi_out_drain(void);static void list_note_user_load(int slot);static void list_invalidate_names(void); /* live_list.c */
+static char *md_num(int,char *);
 #include "banks.c"
 static char *md_num(int v,char *s) {char b[12];int i=0;if(v<0){*s++='-';v=-v;}do{b[i++]='0'+v%10;v/=10;}while(v);while(i)*s++=b[--i];*s=0;return s;}
 /* 2.4: a tempo in tenths as text: 120, 7.5, 3.8 (whole numbers without the point) */
@@ -803,7 +805,7 @@ static void md_draw_all(void) {
    {"K1 Marbles: remembered variation","K2 Tides: modulation depth","K3 Tides cycle / K4 Warps blend","Marbles: EUCLID/STEP phrase mode","FX again: choose target and wave."},
    {"K1 step 1-16 / K2 semitones","-1 is a rest; scale still applies","K3 accent / K4 probability","Bass page: enable this phrase","STEP mode ignores Euclidean gates."},
    {"K1 Internal: local play + notes out","USB/TRS/BLE: Start + Clock in","No clock for 2s: playback stops","PRESET: NOTES OUT / K3: MIDI IN","K2 snap / K4 CH16 CC16-19 macros"},
-   {"K1: slot / K2: Biome or Tone","K3 load / K4 name cursor","SAVE: save; repeat to overwrite","Stop to load; MIDI stays set","PRESET: edit name character"},
+   {"K1: slot / K2: Biome or Tone","K3 load / K4 name cursor","SAVE asks; new SEL replaces","Stop to load; MIDI stays set","PRESET: edit name character"},
    {"K1 enable / K2 select step","K3 note (23=rest) / K4 length","REC: STEP entry > LIVE > OFF","MIDI channels: GLO > MIDI, K3","RAM only; stop + SAVE to keep"},
    {"K1 velocity / K2 gate length","K3 chance for this step","K4: sparse / arp / pulse / drift","Generator replaces this track","ENV undo / REC arms note entry"},
    {"K1 four-chord progression","K2 bars per chord (1-8)","K3 selected track follows","K4: original / compact roots","Slow chords; no extra voices"},
@@ -842,7 +844,7 @@ static void md_draw_all(void) {
   if(dream_ui.page==LINK_MOTION)lines=linkmotionhelp;
   if(dream_ui.page==BIOME_DRIFT)lines=drifthelp;
   if(dream_ui.page==DRIFT_SCENES)lines=scenehelp;
-  static const char *bankhelp[]={"K1 slot / K2 Biome or Tone","K4 cursor / PRESET: name letter","K3 load: stop; MIDI unchanged","SAVE / REC: internal clock","SAVE store / REC clear / SEL OK"};
+  static const char *bankhelp[]={"K1 slot / K2 Biome or Tone","K4 cursor / PRESET: name letter","K3 load: stop; MIDI unchanged","SAVE: empty stores; used asks","SEL yes / HOME or knob cancels"};
   if(dream_ui.page==BANKS)lines=bankhelp;
   static const char *trackshelp[]={"HOME: Tracks/Biomes/List/Stage","SELECT: track / SEL: mute","K1 level / K2 grain / K3 room","K4 Touch / EDIT: voice detail","Stop + SAVE: keep Touch"};
   static const char *browsehelp[]={"K1: Family, Favorites, New, Recent","K2 or PRESET: choose / K3 letter","K4: A to Z / SEL: load","ENV: back to the Biome before","REC: favorite / HOME: next view"};
@@ -1013,8 +1015,10 @@ static void md_draw_all(void) {
    md_named(8,194,"K3 LINK",ds==BLE_DEV_READY?"CONNECTED":ds==BLE_DEV_CONNECTING||ds==BLE_DEV_SEARCHING?"CONNECTING":"TURN RIGHT",col);
    md_named(124,194,"K4 MIDI THRU",(dream_prefs.reserved&2)?"ON":"OFF",col);
   }else if(dream_ui.page==BANKS){
-   md_text(12,66,bank_armed<0?"KEEP YOUR OWN SMALL WORLDS":bank_armed&BANK_CLEAR_ARM?"CLEAR THIS SLOT?":"REPLACE THIS SLOT?",MD_INK);md_text(12,96,bank_name,col);char prefix[24];memcpy(prefix,bank_name,bank_char);prefix[bank_char]=0;cv_rect(12+text_w(md_label_font(12,96,bank_name),prefix),113,5,1,col);
-   md_text(12,121,bank_armed>=0?"SEL: CONFIRM / HOME: CANCEL":"SAVE: STORE / REC: CLEAR",MD_DIM);
+   md_text(12,66,bank_armed<0?"KEEP YOUR OWN SMALL WORLDS":bank_ask_text,MD_INK);
+   md_text(12,96,bank_armed<0?bank_name:bank_ask_name,col);
+   if(bank_armed<0){char prefix[24];memcpy(prefix,bank_name,bank_char);prefix[bank_char]=0;cv_rect(12+text_w(md_label_font(12,96,bank_name),prefix),113,5,1,col);}
+   md_text(12,121,bank_armed>=0?"NEW SEL: YES / HOME: NO":"SAVE: STORE / REC: CLEAR",MD_DIM);
    md_value_span(8,158,"K1 USER SLOT",bank_slot+1,1,bank_kind?64:16,col);md_named(124,158,"K2 BANK",bank_kind?"SOUNDS":"BIOMES",col);md_named(8,194,"K3 TURN RIGHT","LOAD",col);md_value_span(124,194,"K4 NAME CURSOR",bank_char+1,1,23,col);
   }else if(dream_ui.page==MIXER){
    draw_mixer_field(p,col);
@@ -1251,7 +1255,7 @@ static void md_draw_all(void) {
 }
 void app_say(const char *a,const char *b) {unsigned i=0;(void)b;while(a&&a[i]&&i<31){dream_ui.msg[i]=a[i];i++;}dream_ui.msg[i]=0;dream_ui.msg_start=plat_ms();dream_ui.dirty=1;if(i)reader_spoke=1;ann_say(dream_ui.msg,0,ANN_NOW);}
 void app_init(void) {
- bank_pending=-1;bank_allow_load=0;confirm_pending_seen=-1;field_clock_valid=0;field_ease_remainder=0;field_time_remainder=0;ble_link_lost=0;learn_slot=link_slot=0;seq_scope=1;seq_action=SEQ_COPY;seq_interval=0;seq_amount=65;sequence_view_notice=0;md_init();
+ bank_pending=-1;bank_allow_load=0;confirm_pending_seen=-1;confirm_bank_serial_seen=0;bank_armed=-1;bank_ask_serial=0;field_clock_valid=0;field_ease_remainder=0;field_time_remainder=0;ble_link_lost=0;learn_slot=link_slot=0;seq_scope=1;seq_action=SEQ_COPY;seq_interval=0;seq_amount=65;sequence_view_notice=0;md_init();
 #ifdef MD_MIX_DEVICE
  mix2_init();mix_notice_seen=0;mix_notice_pending=mix_notice_cleanup=0;
 #endif
@@ -1375,13 +1379,47 @@ static int page_recall(int b){
  if(at>=KIT_PAD&&at<=KIT_SEQ&&!(md_state()->kit.enabled&&dream_ui.track==3))return 0;
  dream_ui.page=at;return 1;
 }
+/* Physical storage gestures have one owner before any short action runs.
+ * Keep this separate from explicit, already-confirmed editor bank commands. */
+static unsigned bank_physical_btn;
+static void bank_drop_question(unsigned gesture,const char *why){
+ if(bank_armed<0)return;
+ bank_armed=-1;dream_ui.held|=gesture&(1u<<B_SEL);dream_ui.dirty=1;
+ if(why)app_say(why,"");
+}
+static void bank_ui_ask(int action){
+ bank_armed=-1;
+ if(bank_action(action)==5)dream_ui.held|=bank_physical_btn&(1u<<B_SEL);
+}
+static unsigned bank_release_actions(unsigned rel,unsigned btn,unsigned gesture,const int32_t *enc){
+ const unsigned sel=1u<<B_SEL,save=1u<<B_SAVE,rec=1u<<B_REC,home=1u<<B_HOME;
+ const int pending=md_pending_biome()>=0||bank_pending>=0;
+ if(dream_ui.help>=0||radio_view.active)return rel;
+ if(dream_ui.page!=BANKS&&!pending&&!(gesture&save))return rel;
+ /* An encoder changes the destination/name before a same-poll confirmation.
+  * Pending-load dialogs already ignore knobs; their fresh SEL remains valid. */
+ int turned=0;for(unsigned k=0;k<=EN_K4;k++)turned|=enc[k]!=0;
+ if(dream_ui.page==BANKS&&!pending&&turned)dream_ui.held|=btn&(sel|save|rec);
+ if(dream_ui.page==BANKS&&!pending&&turned&&(bank_armed>=0||(rel&(sel|save|rec)))){
+  bank_drop_question(gesture,"QUESTION CANCELLED");
+  dream_ui.held|=gesture&(sel|save|rec);rel&=~(sel|save|rec);
+ }
+ if(rel&&(gesture&(gesture-1u))){
+  bank_drop_question(gesture,0);
+  /* HOME wins. Consume the other keys through their later releases. */
+  if(gesture&home){dream_ui.held|=btn&~home;return rel&home;}
+  dream_ui.held|=btn;app_say("CHOOSE ONE BUTTON","");return 0;
+ }
+ if(bank_armed>=0&&(rel&~(sel|save|rec)))bank_drop_question(gesture,0);
+ return rel;
+}
 static void md_tap(int b) {
  reader_pressed(b);
  if(md_pending_biome()>=0||bank_pending>=0){
   if(b==B_SEL){if(bank_pending>=0){bank_slot=bank_pending;bank_kind=0;bank_pending=-1;bank_allow_load=1;bank_action(0);bank_allow_load=0;}else dream_cmd(MD_SCENE_CONFIRM,0,1);}
   else if(b==B_HOME||b==B_SAVE){
    bank_pending=-1;dream_cmd(MD_SCENE_CONFIRM,0,0);
-   if(b==B_SAVE&&dream_ui.page==BANKS)bank_action(BANK_SAVE_ASK);
+   if(b==B_SAVE&&dream_ui.page==BANKS)bank_ui_ask(BANK_SAVE_ASK);
    else dream_ui.page=b==B_SAVE?BANKS:LIVE;
   }
   return;
@@ -1421,12 +1459,13 @@ static void md_tap(int b) {
   dream_ui.page=dream_ui.page==HARMONY?PROGRESSION:dream_ui.page==PROGRESSION?SYSTEM:dream_ui.page==SYSTEM?APPEARANCE:dream_ui.page==APPEARANCE?MIDI:dream_ui.page==MIDI?USB_AUDIO:dream_ui.page==USB_AUDIO?MIDI_LEARN:dream_ui.page==MIDI_LEARN?MIDI_MAP:dream_ui.page==MIDI_MAP?BT_PAGE:dream_ui.page==BT_PAGE?BANKS:dream_ui.page==BANKS?KIT:dream_ui.page==KIT?ITINERA:HARMONY;break;
  case B_SEL:
   if(dream_ui.page==BANKS&&bank_armed>=0){
-   if((uint32_t)(plat_ms()-bank_arm_start)<=BANK_CONFIRM_MS&&
-      (bank_armed&~BANK_CLEAR_ARM)==bank_object()*64+bank_slot)
-    bank_action(bank_armed&BANK_CLEAR_ARM?BANK_CLEAR:BANK_SAVE_REPLACE);
-   else bank_armed=-1;
+   if(bank_arm_key==bank_context_key()&&(uint32_t)(plat_ms()-bank_arm_start)<=BANK_CONFIRM_MS&&
+      (bank_armed&~BANK_CLEAR_ARM)==bank_object()*64+bank_slot){
+    bank_action(bank_armed&BANK_CLEAR_ARM?BANK_CLEAR:BANK_SAVE_REPLACE);bank_armed=-1;
+   }else bank_drop_question(bank_physical_btn,"QUESTION CANCELLED");
    break;
   }
+  if(dream_ui.page==BANKS){app_say("NO BANK QUESTION","");break;}
   if(dream_ui.page==DREAM_SPACE){if(dream_cmd(MD_ROOM_HOLD,0,0))app_say("ROOM HOLD RELEASED","");break;}   /* said only when the command was accepted (a full queue drops it) */
   if(dream_ui.page==ITINERA)break;
   if(dream_ui.page==APPEARANCE){toggle_display_polarity();break;}
@@ -1457,13 +1496,13 @@ static void md_tap(int b) {
  case B_REC:if(dream_ui.page==ITINERA){radio_saved[radio_preset]=0;break;}if(dream_ui.page==APPEARANCE){look_set=(uint8_t)((look_set+1u)%3u);display_repaint=1;dream_ui.dirty=1;app_say(look_set==1?"NIGHT AND SOUND":look_set==2?"AIR":"LOOK AND STARTUP","");break;}if(dream_ui.page==HARMONY){   /* 2.2: BIOME CHANGE (saved with SAVE) */
    const unsigned m=(((live_prefs.reserved[0]>>1)&3u)+1u)%3u;live_prefs.reserved[0]=(uint8_t)((live_prefs.reserved[0]&~6u)|(m<<1));
    uint32_t lock=plat_lock();md_set_biome_change((int)m);plat_unlock(lock);
-   app_say(m==0?"BIOMES CHANGE AT ONCE":m==1?"BIOMES CHANGE ON THE BAR":"BIOMES HAND OVER TRACK BY TRACK","");dream_ui.dirty=1;break;}if(dream_ui.page==BANKS){bank_action(BANK_CLEAR_ASK);break;}
+   app_say(m==0?"BIOMES CHANGE AT ONCE":m==1?"BIOMES CHANGE ON THE BAR":"BIOMES HAND OVER TRACK BY TRACK","");dream_ui.dirty=1;break;}if(dream_ui.page==BANKS){bank_ui_ask(BANK_CLEAR_ASK);break;}
  if(dream_ui.page==SEQ_TOOLS){app_say("OPEN TRACK TO RECORD","");break;}
  if(dream_ui.page==SEQ_GRID||dream_ui.page==SEQ_RULES){dream_cmd(MD_RECORD,dream_ui.track,(md_record_mode()+1)%3);break;}
  if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_BROWSER){browse_toggle_favorite();break;}if(dream_ui.page==LIVE&&dream_ui.live_view==LIVE_LIST){list_record();break;}if(dream_ui.page==MIDI_LEARN||dream_ui.page==MIDI_MAP){dream_cmd(MD_LEARN_CLEAR,learn_slot,0);break;}if(dream_ui.page==KIT_SEQ){dream_cmd(MD_RECORD,3,(md_record_mode()+1)%3);break;}if((dream_ui.page>=KIT&&dream_ui.page<=KIT_SEQ)){dream_cmd(MD_KIT_TRIGGER,3,p->kit.pad);break;}if(dream_ui.page==SEQUENCE||dream_ui.page==STEP_DETAIL||dream_ui.page==SEQ_FLOW){dream_cmd(MD_RECORD,dream_ui.track,(md_record_mode()+1)%3);break;}dream_cmd((dream_ui.page==SYSTEM||dream_ui.page==MIDI)?MD_PANIC:MD_MUTATE,0,0);break;case B_ENV:dream_cmd(MD_RETURN,0,0);break;
  case B_LFO:dream_cmd(MD_FREEZE,0,!p->freeze);break;
  case B_OCTDN:dream_ui.octave=clamp(dream_ui.octave-1,-2,2);break;case B_OCTUP:dream_ui.octave=clamp(dream_ui.octave+1,-2,2);break;
- case B_SAVE:if(dream_store_hold){app_say("USB BACKUP IN PROGRESS","");break;}if(dream_ui.page==BANKS){bank_action(1);break;}if(md_playing())app_say("STOP BEFORE SAVING","");else if(md_clock_source())app_say("USE INTERNAL CLOCK TO SAVE","");else {
+ case B_SAVE:if(dream_store_hold){app_say("USB BACKUP IN PROGRESS","");break;}if(dream_ui.page==BANKS){bank_ui_ask(BANK_SAVE_ASK);break;}if(md_playing())app_say("STOP BEFORE SAVING","");else if(md_clock_source())app_say("USE INTERNAL CLOCK TO SAVE","");else {
   dream_sync_mappings();
   if(dream_ui.page==USB_AUDIO){
    app_say(dream_save_preferences()?"SAVE FAILED":"AUDIO PREFS SAVED","");
@@ -1514,7 +1553,9 @@ void app_input_only(void) {
  if(intro_active&&(uint32_t)(now-intro_start)>=3200)intro_active=0;
  if(dream_ui.msg[0]&&(uint32_t)(now-dream_ui.msg_start)>=1400)dream_ui.msg[0]=0;
  for(int i=0;i<6;i++)if((pulse_active&(1u<<i))&&(uint32_t)(now-pulse_start[i])>=160)pulse_active&=~(1u<<i);
- if(bank_armed>=0&&(dream_ui.page!=BANKS||(uint32_t)(now-bank_arm_start)>BANK_CONFIRM_MS))bank_armed=-1;
+ if(bank_armed>=0&&(dream_ui.page!=BANKS||(uint32_t)(now-bank_arm_start)>BANK_CONFIRM_MS||
+    md_playing()||md_clock_source()||dream_store_hold||bank_arm_key!=bank_context_key()))
+  bank_drop_question(gesture_btn,dream_ui.page!=BANKS?0:(uint32_t)(now-bank_arm_start)>BANK_CONFIRM_MS?"QUESTION EXPIRED":"QUESTION CANCELLED");
  editor_expire(now);
  uint32_t lock=plat_lock();
  const int was_radio=radio_view.active;
@@ -1524,9 +1565,11 @@ void app_input_only(void) {
  plat_unlock(lock);
  /* A new discard prompt must be confirmed by a fresh SEL press, never by
   * releasing a SEL that was already down before the prompt appeared. */
- {const int pending=bank_pending>=0?MD_BIOMES+bank_pending:md_pending_biome();
-  if(pending>=0&&pending!=confirm_pending_seen)dream_ui.held|=dream_ui.btn&(1u<<B_SEL);
-  confirm_pending_seen=pending;}
+ {int pending=bank_pending>=0?MD_BIOMES+bank_pending:md_pending_biome();
+  if(pending<0&&bank_armed>=0)pending=65536+bank_armed;
+  if((pending!=confirm_pending_seen&&(pending>=0||confirm_pending_seen>=0))||
+     (bank_armed>=0&&bank_ask_serial!=confirm_bank_serial_seen))dream_ui.held|=dream_ui.btn&(1u<<B_SEL);
+  confirm_pending_seen=pending;confirm_bank_serial_seen=bank_ask_serial;}
  /* A detent and its button release may arrive in the same poll. Consume the
   * narrow edit gestures BEFORE calculating short releases, using both sampled
   * button states. Pending confirmations and an open help page own their input. */
@@ -1539,23 +1582,24 @@ void app_input_only(void) {
    const int selected=clamp(dream_ui.track,0,md_active_tracks()-1);
    const int next_track=menu_btn&menu_mask?selected:clamp(selected+enc[EN_SELECT],0,md_active_tracks()-1);
    const int voice=enc[EN_ALGO]&&!(p->kit.enabled&&next_track==3);
-   if((fine||voice)&&(gesture_btn&(1u<<B_SEL))){dream_ui.held|=1u<<B_SEL;bank_armed=-1;}
+   if((fine||voice)&&(gesture_btn&(1u<<B_SEL))){dream_ui.held|=1u<<B_SEL;bank_drop_question(gesture_btn,"QUESTION CANCELLED");}
   }
  }
  if(enc[EN_SELECT]&&dream_ui.help<0&&!radio_view.active&&dream_ui.page!=ITINERA&&md_pending_biome()<0&&bank_pending<0)
   dream_ui.held|=menu_btn&menu_mask;
  const unsigned pressed=btn&~dream_ui.btn;
- const unsigned released=help_buttons(btn,now);
+ unsigned released=help_buttons(btn,now);
  // SEL plus either octave key visits the previous/next page in this menu.
  // Consume BOTH keys before any release handler, including guarded contexts:
  // a navigation chord must never mute, confirm a load or shift the keyboard.
  {const unsigned sel=1u<<B_SEL,oct=(1u<<B_OCTDN)|(1u<<B_OCTUP),down=btn&oct;
   if((btn&sel)&&down&&(pressed&(sel|oct))){
-   dream_ui.held|=sel|down;bank_armed=-1;dream_dismiss_intro();
+   dream_ui.held|=sel|down;bank_drop_question(gesture_btn,"QUESTION CANCELLED");dream_dismiss_intro();
    if(down!=oct&&dream_ui.help<0&&!radio_view.active&&
       md_pending_biome()<0&&bank_pending<0&&page_wheel_move(down&(1u<<B_OCTUP)?1:-1,1))dream_ui.dirty=1;
   }
  }
+ released=bank_release_actions(released,btn,gesture_btn,enc);
  if(radio_view.active){
   dream_ui.page=ITINERA;radio_preset=radio_view.preset;
   if(!was_radio)radio_knob_at=0;
@@ -1565,7 +1609,7 @@ void app_input_only(void) {
    if((btn>>B_SEL)&1u)dream_ui.held|=1u<<B_SEL;   /* a SEL held while an encoder turns is a modifier: its release must not KEEP the Biome and end the Dream */
    if(b>=EN_K1&&dream_ui.help<0)radio_nudge(b-EN_K1,d);   /* 2.2: K1-K4 shape the dream */
   }
-  if(released&&dream_ui.help>=0){dream_ui.help=-1;dream_ui.dirty=1;}
+  if(released&&dream_ui.help>=0){dream_ui.help=-1;dream_ui.held|=btn;dream_ui.dirty=1;}
   else{
    if(released&(1u<<B_PLAY))dream_cmd(MD_PLAY,0,0);
    if((released&(1u<<B_SEL))&&dream_cmd(MD_PLAY,0,2))radio_kept=1;
@@ -1578,8 +1622,8 @@ void app_input_only(void) {
   dream_ui.btn=btn;dream_ui.keys=keys;
  }
  if(released){
-  if(dream_ui.help>=0){dream_ui.help=-1;dream_ui.dirty=1;}
-  else for(b=0;b<NB;b++)if(released>>b&1)md_tap(b);
+  if(dream_ui.help>=0){dream_ui.help=-1;dream_ui.held|=btn;dream_ui.dirty=1;}
+  else {bank_physical_btn=btn;for(b=0;b<NB;b++)if(released>>b&1)md_tap(b);bank_physical_btn=0;}
  }
  dream_ui.held&=btn;
  dream_ui.btn=btn;

@@ -1,0 +1,14 @@
+{
+  "what": "Release candidate: Six freely assignable tracks, 312 factory Biomes including Blank, 664 Tones and 25 Dreams. Long room tails, Room Hold, Shimmer 2, Echo Wow, separate FX-send LFOs, tempo to 0.94 BPM and contextual help. Play and edit in the browser.",
+  "author": "Kid Bunka",
+  "kinds": [
+    "synth",
+    "groove"
+  ],
+  "play": "https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.5.html",
+  "editor": "https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.5.html#device-editor",
+  "cheat": "https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.5-Update-Guide-EN.pdf",
+  "image": "docs/img/Mutable-Dreams-2.5-FM1.png",
+  "color": "#AACEB8",
+  "sounds": "own: original synthesized Tones, Biomes, kit sounds and demonstration recordings"
+}

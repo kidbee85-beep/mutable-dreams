@@ -7,7 +7,16 @@ enum { BANK_LOAD, BANK_SAVE_ASK, BANK_SAVE_REPLACE, BANK_CLEAR_ASK, BANK_CLEAR }
 enum { BANK_CLEAR_ARM=2048, BANK_CONFIRM_MS=12000 };
 static char bank_name[24]="MY BIOME";
 typedef struct { uint32_t magic; char name[24]; md_patch patch; } UserBiome;
-static uint32_t bank_arm_start;
+static uint32_t bank_arm_start,bank_arm_key,bank_ask_serial;
+static char bank_ask_name[24],bank_ask_text[32];
+/* Only the UI question is bound to its displayed destination/name/source.
+ * Explicit bank API actions retain their existing wire contract. */
+static uint32_t bank_context_key(void){
+ uint32_t h=(2166136261u^(unsigned)(bank_kind*131+bank_slot))*16777619u;
+ if(bank_kind)h=(h^(unsigned)dream_ui.track)*16777619u;
+ for(unsigned i=0;i<sizeof bank_name;i++)h=(h^(uint8_t)bank_name[i])*16777619u;
+ return h;
+}
 typedef struct { char name[24]; md_track track; md_extension ext; } UserTone;
 typedef struct { uint32_t magic,used; UserTone tone[16]; } ToneBank;
 typedef char tone_bank_must_fit[(sizeof(ToneBank)<=PLAT_STORE_MAX)?1:-1];
@@ -47,7 +56,18 @@ static int bank_action(int action){
  int arm=obj*64+bank_slot+(clear?BANK_CLEAR_ARM:0);
  if(exists&&(action==BANK_CLEAR_ASK||(action==BANK_SAVE_ASK&&
     (bank_armed!=arm||(uint32_t)(plat_ms()-bank_arm_start)>BANK_CONFIRM_MS)))){
-  bank_armed=arm;bank_arm_start=plat_ms();dream_ui.dirty=1;return 5;
+  bank_armed=arm;bank_arm_start=plat_ms();bank_arm_key=bank_context_key();
+  if(!++bank_ask_serial)++bank_ask_serial;
+  const char *name="EXISTING DATA";
+  if(bank_kind)name=bank_io.tones.tone[bank_slot%16].name;
+  else if(plat_store_load(obj,&bank_io.biome,28)>=28&&bank_io.biome.magic==0x4d445542)name=bank_io.biome.name;
+  for(unsigned i=0;i<23;i++){unsigned char c=(unsigned char)name[i];bank_ask_name[i]=c>=32&&c<=126?c:c?'?':0;if(!c){memset(bank_ask_name+i,0,24-i);break;}}
+  bank_ask_name[23]=0;
+  const char *verb=clear?"CLEAR ":"REPLACE ";unsigned n=0;
+  while(*verb)bank_ask_text[n++]=*verb++;
+  const char *kind=bank_kind?"SOUND ":"BIOME ";while(*kind)bank_ask_text[n++]=*kind++;
+  md_num(bank_slot+1,bank_ask_text+n);while(bank_ask_text[n])n++;bank_ask_text[n++]='?';bank_ask_text[n]=0;
+  dream_ui.dirty=1;return 5;
  }
  bank_armed=-1;
  if(clear){

@@ -15,6 +15,10 @@ c.page=42;c.values.fill=2;update();assert.equal(b.textContent,'SEL · Cancel nex
 c.values.pending=4;update();assert.equal(b.textContent,'SEL · Discard and load');assert.equal(b.classList.active,false);
 c.values.pending=-1;update();assert.equal(b.textContent,'SEL · Cancel next fill');
 c.page=11;update();assert.equal(b.textContent,'SEL · Invert display');c.hardwareDevice={displayPolarity:false};update();assert.equal(b.textContent,'SEL · Mute track');
+c.page=18;c.hardwareDevice=null;update();assert.equal(b.textContent,'SEL · Bank confirmation');assert.equal(b.classList.active,false);
+c.hardwareDevice={bankDialogs:false};update();assert.equal(b.textContent,'SEL · Mute track');
+c.hardwareDevice={bankDialogs:true};update();assert.equal(b.textContent,'SEL · Bank confirmation');
+c.values.bankPending=3;update();assert.equal(b.textContent,'SEL · Discard and load');c.values.bankPending=-1;update();assert.equal(b.textContent,'SEL · Bank confirmation');
 assert.match(html,/function macroUI\([\s\S]*?updateSelectButton\(\)/);
 assert.match(html,/function receiveEngine\([\s\S]*?updateSelectButton\(\)/);
 console.log('PASS actual SEL action labels: Hold/release, pending factory/user load without page change, cancel return, Fill, old-device polarity guard');

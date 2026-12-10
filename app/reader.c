@@ -20,6 +20,7 @@ static int reader_tap=-1,reader_key=-1,reader_spoke;
 static const char *const *reader_help_seen;
 static uint32_t reader_tap_at;              /* a button's effect can follow a few frames later (the engine's queue) */
 static int reader_pending_seen=-1;
+static uint32_t reader_bank_ask_seen;
 static int reader_fresh;                    /* the cards come from a draw made while this reader listened */
 
 /* each detent read anywhere in the app (app.c maps plat_enc here) */
@@ -85,7 +86,7 @@ static void reader_notes_out(char *s){
 static void reader_pressed(int b){reader_tap=b;reader_tap_at=plat_ms();}
 /* after draw_display: say what the frame shows */
 static void reader_after(void){
- if(!ann_on()){reader_key=-1;reader_pending_seen=-1;reader_turned=0;reader_fresh=0;return;}
+ if(!ann_on()){reader_key=-1;reader_pending_seen=-1;reader_bank_ask_seen=0;reader_turned=0;reader_fresh=0;return;}
  char s[ANN_MAX+1],t[48];unsigned n=0;s[0]=0;
  const int key=dream_ui.help>=0?-2-(dream_ui.help*DREAM_PAGE_COUNT+dream_ui.page)*LIVE_VIEW_COUNT-dream_ui.live_view:dream_ui.page*8+(dream_ui.page==LIVE?dream_ui.live_view:0);
  const int where=ann_where();
@@ -103,6 +104,15 @@ static void reader_after(void){
   return;
  }
  reader_pending_seen=-1;
+ if(dream_ui.help<0&&dream_ui.page==BANKS&&bank_armed>=0){
+  if(where||bank_ask_serial!=reader_bank_ask_seen){
+   n=reader_add(s,n,bank_ask_text);n=reader_add(s,n,bank_ask_name);
+   n=reader_add(s,n,"Release any held SEL. A fresh SEL press confirms. HOME cancels. Turning a knob cancels this question.");
+   ann_say(s,0,ANN_NOW|ANN_KEEP);
+  }
+  reader_bank_ask_seen=bank_ask_serial;reader_key=-1;reader_tap=-1;reader_turned=0;reader_spoke=0;return;
+ }
+ reader_bank_ask_seen=0;
  if(dream_ui.help<0&&(where||key!=reader_key)){
   if(where||!reader_spoke)n=reader_add(s,n,reader_title());   /* (HOME names its views itself) */
   if(dream_ui.page!=LIVE&&dream_ui.page!=ITINERA){reader_track(t);n=reader_add(s,n,t);}

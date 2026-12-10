@@ -114,7 +114,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 }
 
 /* ST7789V init: reset, then 16-bit colour, scan direction and IPS inversion;
- * voltage and gamma stay at the defaults. Format: cmd, n, n data bytes;
+ * voltage and gamma use the defaults unless the stock panel table is enabled. Format: cmd, n, n data bytes;
  * cmd 0x00 = wait (data byte: ~ms). */
 static const uint8_t LCD_SEQ[] = {
     0x01, 0,                     /* SWRESET */
@@ -159,7 +159,16 @@ static void lcd_init(void)
         if (LCD_SEQ[r + 1u])
             lcd_data(lcd_small, LCD_SEQ[r + 1u]);
     }
+    lcd_sync();                 /* finish the final gamma DMA before changing the divider */
+    /* The newer UC25HQ80 boards need the stock12MHz display clock.
+     * Identification runs only at display initialisation, before audio starts.
+     * Puya/other boards retain the configured rate. See GitHub issue23;
+     * panel measurements and original fix: Jake Handy / h1, documented by Sven. */
+#if FM1B_LCD_PANEL
+    fm1_lcd_baud(fl_jedec() == 0xB36014u ? 4u : LCD_BAUD);
+#else
     fm1_lcd_baud(LCD_BAUD);
+#endif
     lcd_fill(0, 0, 240, 240, 0);
     lcd_cmd(0x29);
 }
