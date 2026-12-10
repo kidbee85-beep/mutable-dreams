@@ -27,8 +27,10 @@ Firmware SHA-256: `732081bd3a85aa4b631b1706f66cb60832e943bfd8c305108fc7dee1d077d
 
 The [2.4 full manual](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.4-Manual.pdf) remains the core reference for retained functions. The 2.5 update guide explains the additions. Report reproducible problems with build, hardware, Biome/settings and exact steps in [Issues](https://github.com/kidbee85-beep/mutable-dreams/issues).
 
-Special thanks to **Sarmiento / Funkelectric**, Yimiblú, Screen Reader users/testers, Jake Handy/h1, Sven and everyone sharing music and feedback. [Sarmiento on Instagram](https://www.instagram.com/sarmiento_ofc/) · [GitHub](https://github.com/Funkelectric) · [Visualizer permission and notices](docs/Visualizer-Sarmiento-Permission.txt).
+Special thanks to **Sarmiento / Funkelectric** for testing, analysis, feedback and the Living Visualizer; Yimiblú, Screen Reader users/testers, Jake Handy/h1, Sven and everyone sharing music and feedback. [Sarmiento on Instagram](https://www.instagram.com/sarmiento_ofc/) · [GitHub](https://github.com/Funkelectric) · [Visualizer permission and notices](docs/Visualizer-Sarmiento-Permission.txt).
 
 [Mutable Dreams FM](https://kidbee85-beep.github.io/mutable-dreams/radio.html) · [YouTube](https://www.youtube.com/@kidbunka) · [Instagram](https://www.instagram.com/mutabledreams/)
 
 The combined application is GPL-3.0; selected original DSP by Émilie Gillet / Mutable Instruments retains MIT notices, and fm1-base / felucca-bsp retains MPL-2.0 and other component notices. See `LICENSE`, `LICENSE-MIT.txt`, `LICENSING-GPL.txt` and the supplied source. Mutable Dreams is independent of M-VAVE, Mutable Instruments and Hügelton.
+
+The firmware GPL statement does not relicense the separately supplied Sarmiento browser renderer (`assets/visualizer/glyph-renderer.js`, `glyph-atlas.js`) or supplied logo. Those retain their project-specific permission, creator rights and notices; see `assets/visualizer/NOTICE.txt` and `docs/Visualizer-Sarmiento-Permission.txt`.
