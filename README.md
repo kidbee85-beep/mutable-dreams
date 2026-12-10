@@ -23,6 +23,8 @@ Back up saved User Banks as `.mddb`, export edited live Biomes separately and no
 
 Firmware SHA-256: `732081bd3a85aa4b631b1706f66cb60832e943bfd8c305108fc7dee1d077dab2`.
 
+See [current download aliases and retained archives](docs/CURRENT-DOWNLOADS.md) if you followed an older link.
+
 ## Guides, feedback and credits
 
 The [2.4 full manual](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.4-Manual.pdf) remains the core reference for retained functions. The 2.5 update guide explains the additions. Report reproducible problems with build, hardware, Biome/settings and exact steps in [Issues](https://github.com/kidbee85-beep/mutable-dreams/issues).

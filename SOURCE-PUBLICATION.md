@@ -9,3 +9,5 @@ The source archive contains application, platform, original DSP notices, presets
 Selected original DSP retains MIT notices; the combined app is GPL-3.0 and the platform retains MPL-2.0 and other original notices. Sarmiento renderer/logo permissions are documented separately in docs/Visualizer-Sarmiento-Permission.txt. See Release-Notes-2.5.md and docs/Release-Qualification-2.5.txt for scoped measurements and pending final-build newer-board confirmation.
 
 The firmware GPL statement does not relicense the separately supplied Sarmiento browser renderer (`assets/visualizer/glyph-renderer.js`, `glyph-atlas.js`) or supplied logo. Those retain their project-specific permission, creator rights and notices; see `assets/visualizer/NOTICE.txt` and `docs/Visualizer-Sarmiento-Permission.txt`.
+
+The SOURCE-SHA256 ledgers describe the frozen snapshot inside the source archive, rather than later publication-only README/metadata edits. See docs/CURRENT-DOWNLOADS.md for current aliases and retained versions.
