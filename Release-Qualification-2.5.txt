@@ -10,3 +10,7 @@ CPU2 retirement is a fail-stop recovery path: playback is stopped, outgoing note
 Granular audio is temporary and not included in Biome export. Portable Journey references cover the first 272 factory entries; newer worlds work as This Biome. Six Extra World compositions plus 4 labelled variants are 10 files, not 10 extra factory IDs. Room Hold is temporary, not an indefinite freeze or stored setting. Shimmer 2 needs global AIR above Off; its type is global, not carried by Biome export. External MIDI clock is not divided by internal /16 or /32 tempo ranges.
 
 The optional visualizer reads the browser instrument analyser and selected-track notes, not the physical FM-1's USB audio. Desktop/390px viewport tests are not physical-phone qualification. JS submission times are not GPU or FM-1 CPU measurements. Renderer and supplied logo are used with Sarmiento's project-specific public adaptation/redistribution permission; no new standard license or unrestricted downstream permission is asserted. Original notices remain. Ask the creator for a separate reuse license if needed.
+
+The final native/WASM/editor/reader/transfer suite passed 71 checks (including compilation/link entries). The isolated lossless-packing change saved 65,948 linked flash bytes and cost about 96-97 microseconds in the specified wavetable stress windows; it is a measured space/time tradeoff, not a universal speed gain.
+
+Public version-specific reports: https://github.com/kidbee85-beep/mutable-dreams/issues/21 and https://github.com/kidbee85-beep/mutable-dreams/issues/23.
