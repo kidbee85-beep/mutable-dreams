@@ -1,40 +1,38 @@
-# Mutable Dreams 2.3 · Bloom Studies
+# Mutable Dreams 2.5
 
-An independent, free and open-source instrument for the **M-VAVE FM-1**, by **Kid Bunka**.
+A musical garden for the M-VAVE FM-1, created by **Kid Bunka**. Six freely assignable tracks, 24 sound models, 664 Tones, 312 factory Biome entries including Blank and 25 Dreams.
 
-**Six freely assignable tracks · 279 musical Biomes + Blank · 652 Tones · 24 sound models · 14 Itinera dreams**
+**2.5 released 10 December 2026.** Normal build **3C8B3D31**, USB identity **FM-1_710020500**. The release uses the exact tested firmware bytes.
 
-[Start here](https://kidbee85-beep.github.io/mutable-dreams/Start-here.html) · [Web Studio](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.3.html) · [71-page illustrated guide](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.3-Manual.pdf) · [12-page quickstart](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.3-Quickstart.pdf) · [Installer](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.3-Install.html)
+[Play, edit and install](https://kidbee85-beep.github.io/mutable-dreams/) · [Download 2.5](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.5) · [English update guide](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.5-Update-Guide-EN.pdf) · [Changes](https://github.com/kidbee85-beep/mutable-dreams/blob/main/Release-Notes-2.5.md) · [Build](https://github.com/kidbee85-beep/mutable-dreams/blob/main/BUILDING-2.5.md)
 
-## New in 2.3
+## New in 2.5
 
-- Twelve new Tones across Satin, Silk, Choir, Bowed, Aero and Mellow. Choose any sound on any track while keeping its notes and rhythm.
-- Four composed Bloom Studies: **Petals After Rain**, **Willow Waltz**, **Blue Hour Bloom** and **Lanterns Upstream**.
-- Music-linked river rings in **Terra Pluvia** and note-lit ribbons in **Aurora Polaris**. The original design stays; audio is never delayed for the graphics.
-- More consistent living-meter decay, a fresh external-clock wait after a timeout, and broader Screen Reader announcements.
+- Twelve new factory Biomes: eight Night Worlds and four Day Worlds, plus six downloadable compositions with four labelled variants.
+- Longer room tails, temporary Room Hold, Shimmer 2 (fifth up / octave down), Echo Wow/Flutter and independent Delay Send / Reverb Send LFO targets.
+- Internal tempo to 0.9375 BPM (displayed 0.94), fine adjustment and revised +6 dB Level Match.
+- Held edits that survive release, clearer navigation and motion, contextual help and named Save/Replace/Clear questions requiring fresh SEL confirmation.
+- Refined shared-effects work on the second core and lossless data packing, with measured limits rather than a universal speed claim.
+- Matching WebStudio with Tone search/import inspection, MIDI recipes and Sarmiento's optional Living Visualizer, adapted with express permission and full credits.
 
-The 2.2 performance views, Live List, Tone stars, live Itinera macros, timed Biome changes, generated six-channel USB MIDI notes and eight-channel USB audio remain available. The previous 640 Tones and 276 Biome entries keep their parameters and IDs. Reverb and delay are existing effects; 2.3 does not add Shimmer or second-core processing. Itinera still uses internal clock.
+## Update and compatibility
 
-## Back up before updating
+Back up saved User Banks as `.mddb`, export edited live Biomes separately and note Favorites/Tone stars before updating. Keep your known-working recovery route. The optional bootloader is separate and is not installed by this application update.
 
-**Updates can erase Favorites and personal / User Biomes.** Export all banks as `.mddb`, export an edited live Biome separately and note your Favorites and Tone stars. Restore and check afterwards. Original M-VAVE V15 has a different saved-data format; it needs the documented bank restoration.
+**Newer B36014 boards:** community feedback exists for earlier beta builds; installation, physical display, named save/reload and fully disconnected cold-start confirmation for final **3C8B3D31** will follow. Do not treat an older beta report as proof for this image. Read [compatibility evidence](https://github.com/kidbee85-beep/mutable-dreams/blob/main/docs/COMPATIBILITY-2.5.md) and [qualification / known limits](https://github.com/kidbee85-beep/mutable-dreams/blob/main/docs/Release-Qualification-2.5.txt). Previous [2.4 files](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.4) remain available.
 
-Tested build **CF133B2D**, package identity **FM-1_710020300**. Package SHA-256:
+Firmware SHA-256: `732081bd3a85aa4b631b1706f66cb60832e943bfd8c305108fc7dee1d077dab2`.
 
-`c70c4371a4287ecbf68b1bb6f53d8d519f968276417ec94a058a0051c6b1ca96`
+See [current download aliases and retained archives](https://github.com/kidbee85-beep/mutable-dreams/blob/main/docs/CURRENT-DOWNLOADS.md) if you followed an older link.
 
-Measured minimum reserve: **12.61%** in three specified 180-second stress cases on one Puya-chip FM-1, with USB audio, MIDI, mirroring and Reader checks. Direct update/return routes include Mutable Dreams 1.5, 2.0, 2.1, 2.2 and original V15. See the [release notes](Release-Notes-2.3.md) for the exact scope and limits. Exact UC25HQ80 qualification and blind-user Reader usability remain open. m-bootloader is separate and optional, not silently installed by this application update.
+## Guides, feedback and credits
 
-## Explore the wider garden
+The [2.4 full manual](https://kidbee85-beep.github.io/mutable-dreams/Mutable-Dreams-2.4-Manual.pdf) remains the core reference for retained functions. The 2.5 update guide explains the additions. Report reproducible problems with build, hardware, Biome/settings and exact steps in [Issues](https://github.com/kidbee85-beep/mutable-dreams/issues).
 
-[Performance Garden / VIBE FM](https://kidbee85-beep.github.io/mutable-dreams/#performance-garden) · [MPC product preview](https://kidbee85-beep.github.io/mutable-dreams/mpc.html) · [Handheld and SMK projects](https://kidbee85-beep.github.io/mutable-dreams/#workbench-title)
+Special thanks to **Sarmiento / Funkelectric** for testing, analysis, feedback and the Living Visualizer; Yimiblú, Screen Reader users/testers, Jake Handy/h1, Sven and everyone sharing music and feedback. [Sarmiento on Instagram](https://www.instagram.com/sarmiento_ofc/) · [GitHub](https://github.com/Funkelectric) · [Visualizer permission and notices](https://github.com/kidbee85-beep/mutable-dreams/blob/main/docs/Visualizer-Sarmiento-Permission.txt).
 
-Each edition has its own compatibility notes and installer. The FM-1 package is not for MPC, SMK or handheld devices.
+[Mutable Dreams FM](https://kidbee85-beep.github.io/mutable-dreams/radio.html) · [YouTube](https://www.youtube.com/@kidbunka) · [Instagram](https://www.instagram.com/mutabledreams/)
 
-[Mutable Dreams FM](https://kidbee85-beep.github.io/mutable-dreams/radio.html) · [TuneIn](https://tunein.com/radio/Mutable-Dreams-FM-s364904/) · [YouTube](https://www.youtube.com/@kidbunka) · [Instagram](https://www.instagram.com/mutabledreams/) · [Feedback](https://github.com/kidbee85-beep/mutable-dreams/issues)
+The combined application is GPL-3.0; selected original DSP by Émilie Gillet / Mutable Instruments retains MIT notices, and fm1-base / felucca-bsp retains MPL-2.0 and other component notices. See `LICENSE`, `LICENSE-MIT.txt`, `LICENSING-GPL.txt` and the supplied source. Mutable Dreams is independent of M-VAVE, Mutable Instruments and Hügelton.
 
-Special thanks to [Yimiblú](https://www.instagram.com/yimiblu_lofi_ambient/), our Screen Reader testers and everyone sharing ideas and music. [Optional support](https://www.paypal.com/donate/?business=kidbee85%40gmail.com&item_name=Mutable%20Dreams%20development) goes entirely into updates, firmware and synthesizer-software development.
-
-## Source and credits
-
-See [BUILDING-2.3.md](BUILDING-2.3.md), the corresponding source archive in the [2.3 release](https://github.com/kidbee85-beep/mutable-dreams/releases/tag/v2.3), `LICENSE`, `LICENSE-MIT.txt` and `LICENSING-GPL.txt`. The combined application is GPL-3.0, selected original DSP retains MIT notices, and the platform retains MPL-2.0 notices. Mutable Dreams is independent of M-VAVE and Mutable Instruments.
+The firmware GPL statement does not relicense the separately supplied Sarmiento browser renderer (`assets/visualizer/glyph-renderer.js`, `glyph-atlas.js`) or supplied logo. Those retain their project-specific permission, creator rights and notices; see `assets/visualizer/NOTICE.txt` and `docs/Visualizer-Sarmiento-Permission.txt`.

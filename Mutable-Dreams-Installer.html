@@ -78,7 +78,7 @@ button.lang{background:transparent;color:var(--dim);font-size:14px;padding:0;min
 <body>
 <main>
   <button type="button" class="lang" id="lang" lang="ja">日本語</button>
-  <p class="installer-brand">Mutable Dreams · FM-1 · Kid Bunka</p><nav class="installer-nav" aria-label="Mutable Dreams"><a href="index.html">The garden</a><a href="Mutable-Dreams-2.4.html">Web Studio</a><a href="Manual.html">Field guide</a></nav><h1>Install Mutable Dreams 2.4</h1><p class="small">Exact qualified application build 8FBE5AF8. Back up saved banks, your edited live Biome, Favorites and Tone stars before updating. This package changes the application only. <a href="Mutable-Dreams-2.4-Manual.pdf">Read the 2.4 manual</a> and <a href="Release-Notes-2.4.md">the tested scope</a>.</p><p class="small">The scoped qualification used one Puya-chip FM-1. Physical UC25HQ80 qualification and a fresh fully power-disconnected cold start are not claimed. Historical 2.3 update routes do not qualify every 2.4 route. Optional m-bootloader is a separate project and is not bundled or installed here. <a href="Recovery-2.4.html">Recovery and chip notes</a>.</p>
+  <p class="installer-brand">Mutable Dreams · FM-1 · Kid Bunka</p><nav class="installer-nav" aria-label="Mutable Dreams"><a href="index.html">The garden</a><a href="Mutable-Dreams-2.5.html">Web Studio</a><a href="Update-Guide-2.5.html">Update guide</a></nav><h1>Install Mutable Dreams 2.5</h1><p class="small"><strong>Version 2.5 · build 3C8B3D31 · 10 December 2026.</strong> Back up your saved banks, edited live Biome, Favorites and Tone stars first.</p><p class="small">The attached FM-1 passed the documented storage/input and audio checks. This image enables stock panel setup and a 12 MHz clock on B36014 boards; the final-build newer-board display/save/cold-start report will follow. Earlier beta feedback is not confirmation of this exact image. <a href="Update-Guide-2.5.html">Read the qualification and backup steps</a>. <a href="Mutable-Dreams-2.4-Install.html">Previous 2.4 installer</a>. Optional m-bootloader remains separate and is not installed here.</p>
   <p data-t="intro">Connect the FM-1 by USB, then press Install. It works in Chrome or Edge; the browser asks once to allow MIDI: allow it.</p>
   <p data-t="warn">Do not unplug the USB cable while writing.</p>
   <p class="small" data-t="direct"></p>
@@ -92,7 +92,7 @@ button.lang{background:transparent;color:var(--dim);font-size:14px;padding:0;min
       <a href="https://github.com/jvitkauskas/m-bootloader" target="_blank" rel="noopener">github.com/jvitkauskas/m-bootloader<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
   </div>
   <p class="backup"><strong data-t="bakh">Back up first.</strong> <span data-t="confirmbak"></span>
-    <a class="baklink" href="Mutable-Dreams-2.4.html#device-editor" target="_blank" rel="noopener"><span data-t="backuplink"></span><span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
+    <a class="baklink" href="Mutable-Dreams-2.5.html#device-editor" target="_blank" rel="noopener"><span data-t="backuplink"></span><span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
   <p><button type="button" id="go" disabled data-t="install">Install</button></p>
   <label class="sr" for="bar" data-t="progress">Progress</label>
   <progress id="bar" max="100" value="0"></progress>
@@ -120,7 +120,7 @@ button.lang{background:transparent;color:var(--dim);font-size:14px;padding:0;min
   <p id="reportstatus" role="status"></p>
   <label class="sr" for="report" data-t="reportlabel">Crash report</label>
   <textarea id="report" readonly hidden rows="14"></textarea>
-  <p><a href="Projektseite.html" data-t="manual">Back to Mutable Dreams</a></p>
+  <p><a href="index.html" data-t="manual">Back to Mutable Dreams</a></p>
 </main>
 <footer class="md-audit-footer" style="max-width:1180px;margin:1.5rem auto;padding:1.2rem 24px;border-top:1px solid currentColor;font:13px/1.6 system-ui;color:inherit"><nav aria-label="Project and support links"><a href="./">Mutable Dreams</a> · <a href="Manual.html">Manual</a> · <a href="radio.html">Radio</a> · <a href="https://github.com/kidbee85-beep/mutable-dreams">GitHub</a> · <a href="https://www.youtube.com/@kidbunka">YouTube</a> · <a href="https://www.instagram.com/mutabledreams/">Instagram</a> · <a href="https://paypal.com/donate/?business=kidbee85@gmail.com">Support development · PayPal</a></nav><p>By Kid Bunka. Voluntary support goes entirely into firmware updates, new firmware and synthesizer software.</p></footer>
 <dialog id="appask" aria-labelledby="appaskh">
@@ -134,7 +134,7 @@ button.lang{background:transparent;color:var(--dim);font-size:14px;padding:0;min
   <form method="dialog">
     <h2 id="confirmh" data-t="confirmh"></h2>
     <p class="backup"><strong data-t="bakh">Back up first.</strong> <span data-t="confirmbak"></span>
-      <a class="baklink" href="Mutable-Dreams-2.4.html#device-editor" target="_blank" rel="noopener"><span data-t="backuplink"></span><span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
+      <a class="baklink" href="Mutable-Dreams-2.5.html#device-editor" target="_blank" rel="noopener"><span data-t="backuplink"></span><span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
     <p class="opt"><input type="checkbox" id="bakok"><label for="bakok" data-t="bakok"></label></p>
     <p data-t="confirm1"></p>
     <p id="confirmboot" data-t="confirmboot"></p>
@@ -956,7 +956,7 @@ const TEXT = {
     direct: "USB ケーブルはパソコンに直接つないでください。Probe や Transporter などの機材は不要です。",
     brick: "万一 FM-1 が起動しなくなった場合は、Mac から標準ファームウェアに戻せます:",
     bricklink: "起動しない FM-1 の復旧（英語）",
-    back: "公式ファームウェアに戻すには、このページ下の「純正ファームウェアに戻す」か、M-VAVE 公式のアップデーター M-UPGRADE（Downloads → PC Software → M-UPGRADE）を使います。公式ファームウェアには公式アップデーターの説明に従ってください。Mutable Dreams 2.4 にはこのページのインストーラーを使ってください。",
+    back: "公式ファームウェアに戻すには、このページ下の「純正ファームウェアに戻す」か、M-VAVE 公式のアップデーター M-UPGRADE（Downloads → PC Software → M-UPGRADE）を使います。公式ファームウェアには公式アップデーターの説明に従ってください。Mutable Dreams 2.5 にはこのページのインストーラーを使ってください。",
     stockh: "純正ファームウェアに戻す",
     stockwhy: "M-VAVE の FM-1 ファームウェアを、Mutable Dreams（またはそのセーフモード）から同じ USB ケーブルで書き込みます。V15 または V16 に戻すと、ユーザーバンクと設定が消去されます。先に保存データをバックアップし、編集中の Biome は別途書き出してください。",
     stock1: "M-VAVE の FM-1 ファームウェアをダウンロード:",
@@ -1023,7 +1023,7 @@ const TEXT = {
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
     brick: "If the FM-1 no longer starts, a Mac can put the stock firmware back:",
     bricklink: "recovering an FM-1 that won't start",
-    back: "To go back to the official firmware, use \"Back to the stock firmware\" below, or M-VAVE's own updater, M-UPGRADE (Downloads → PC Software → M-UPGRADE). Follow the official updater instructions for stock firmware. Use this project installer for Mutable Dreams 2.4.",
+    back: "To go back to the official firmware, use \"Back to the stock firmware\" below, or M-VAVE's own updater, M-UPGRADE (Downloads → PC Software → M-UPGRADE). Follow the official updater instructions for stock firmware. Use this project installer for the Mutable Dreams 2.5.",
     stockh: "Back to the stock firmware",
     stockwhy: "This writes M-VAVE's own FM-1 firmware back, from Mutable Dreams (or its safe mode, or another firmware with the same update entry) over the same USB cable. On this FM-1, returning to V15 or V16 removes User Banks and preferences. Back up saved objects and export any unsaved live Biome separately before continuing.",
     stock1: "Download M-VAVE's FM-1 firmware:",
@@ -1122,7 +1122,7 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null, res = null;
-const meta = {"version": "2.4 \u00b7 8FBE5AF8", "product": "FM-1_710020400", "pkg": "Mutable-Dreams-2.4.fwsc", "sha256": "0923a0e1bb05f8b0fc6111e4274be38436e37a2a66790a58d12bf60bb7a2e004", "backup": true, "res": null, "boot": null};
+const meta = {"version": "2.5 \u00b7 3C8B3D31", "product": "FM-1_710020500", "pkg": "Mutable-Dreams-2.5.fwsc", "sha256": "732081bd3a85aa4b631b1706f66cb60832e943bfd8c305108fc7dee1d077dab2", "backup": true, "res": null, "boot": null};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */
